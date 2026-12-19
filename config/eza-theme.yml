@@ -4,6 +4,49 @@
 # never display missing-glyph diamonds. Colors remain eza's native defaults.
 
 filenames:
+  # Common special directories (eza v0.20 maps these to NF-v3 U+F0000+ glyphs)
+  .ssh:
+    icon: { glyph: "" }
+  .git:
+    icon: { glyph: "" }
+  .github:
+    icon: { glyph: "" }
+  .config:
+    icon: { glyph: "" }
+  .cache:
+    icon: { glyph: "" }
+  .local:
+    icon: { glyph: "" }
+  .vscode:
+    icon: { glyph: "" }
+  .npm:
+    icon: { glyph: "" }
+  .Trash:
+    icon: { glyph: "" }
+  node_modules:
+    icon: { glyph: "" }
+  Desktop:
+    icon: { glyph: "" }
+  Documents:
+    icon: { glyph: "" }
+  Downloads:
+    icon: { glyph: "" }
+  Pictures:
+    icon: { glyph: "" }
+  Music:
+    icon: { glyph: "" }
+  Movies:
+    icon: { glyph: "" }
+  Videos:
+    icon: { glyph: "" }
+  Public:
+    icon: { glyph: "" }
+  Library:
+    icon: { glyph: "" }
+  Applications:
+    icon: { glyph: "" }
+
+  # Common dotfiles & project files
   .bashrc:
     icon: { glyph: "" }
   .bash_profile:
