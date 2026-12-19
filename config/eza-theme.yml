@@ -1,240 +1,534 @@
-# TermKit eza theme — Nerd Font v2 & v3 compatible glyph overrides
-# Maps common files/extensions that eza v0.20+ assigns to NF v3 high codepoints (U+F0000+)
-# back to universal BMP Nerd Font glyphs (U+E600..U+F4FF) so Termius & older NF v2 fonts
-# never display missing-glyph diamonds. Colors remain eza's native defaults.
+# TermKit eza theme — Exhaustive Nerd Font v2 & v3 compatible glyph overrides
+# Generated from eza's icons.rs: maps EVERY directory, filename, and extension that eza
+# assigns to NF-v3 high codepoints (U+F0000+) back to universal BMP glyphs (<= U+F4FF).
+# Dedicated BMP icons are used where available, falling back to clean folder/file icons.
 
 filenames:
-  # Common special directories (eza v0.20 maps these to NF-v3 U+F0000+ glyphs)
-  .ssh:
-    icon: { glyph: "" }
-  .git:
+  ".aliases":
+    icon: { glyph: "" }
+  ".bash_aliases":
+    icon: { glyph: "" }
+  ".bash_history":
+    icon: { glyph: "" }
+  ".bash_logout":
+    icon: { glyph: "" }
+  ".bash_profile":
+    icon: { glyph: "" }
+  ".bashrc":
+    icon: { glyph: "" }
+  ".cache":
+    icon: { glyph: "" }
+  ".clang-format":
+    icon: { glyph: "" }
+  ".clang-tidy":
+    icon: { glyph: "" }
+  ".codespellrc":
+    icon: { glyph: "" }
+  ".config":
+    icon: { glyph: "" }
+  ".cshrc":
+    icon: { glyph: "" }
+  ".dockerignore":
+    icon: { glyph: "" }
+  ".editorconfig":
+    icon: { glyph: "" }
+  ".env":
+    icon: { glyph: "" }
+  ".env.example":
+    icon: { glyph: "" }
+  ".env.local":
+    icon: { glyph: "" }
+  ".gcloudignore":
+    icon: { glyph: "" }
+  ".git":
     icon: { glyph: "" }
-  .github:
+  ".git-blame-ignore-revs":
+    icon: { glyph: "" }
+  ".gitattributes":
+    icon: { glyph: "" }
+  ".gitconfig":
+    icon: { glyph: "" }
+  ".github":
     icon: { glyph: "" }
-  .config:
+  ".gitignore":
+    icon: { glyph: "" }
+  ".gitignore_global":
+    icon: { glyph: "" }
+  ".gitmodules":
+    icon: { glyph: "" }
+  ".htaccess":
+    icon: { glyph: "" }
+  ".htpasswd":
+    icon: { glyph: "" }
+  ".inputrc":
+    icon: { glyph: "" }
+  ".kshrc":
+    icon: { glyph: "" }
+  ".local":
     icon: { glyph: "" }
-  .cache:
+  ".login":
+    icon: { glyph: "" }
+  ".logout":
+    icon: { glyph: "" }
+  ".luacheckrc":
+    icon: { glyph: "" }
+  ".luaurc":
+    icon: { glyph: "" }
+  ".mailmap":
+    icon: { glyph: "" }
+  ".npm":
     icon: { glyph: "" }
-  .local:
-    icon: { glyph: "" }
-  .vscode:
-    icon: { glyph: "" }
-  .npm:
-    icon: { glyph: "" }
-  .Trash:
+  ".nuxtrc":
+    icon: { glyph: "" }
+  ".pre-commit-config.yaml":
+    icon: { glyph: "" }
+  ".profile":
+    icon: { glyph: "" }
+  ".pylintrc":
+    icon: { glyph: "" }
+  ".ssh":
+    icon: { glyph: "" }
+  ".tcshrc":
+    icon: { glyph: "" }
+  ".Trash":
     icon: { glyph: "" }
-  node_modules:
-    icon: { glyph: "" }
+  ".vscode":
+    icon: { glyph: "" }
+  ".zlogin":
+    icon: { glyph: "" }
+  ".zlogout":
+    icon: { glyph: "" }
+  ".zprofile":
+    icon: { glyph: "" }
+  ".zsh_history":
+    icon: { glyph: "" }
+  ".zsh_sessions":
+    icon: { glyph: "" }
+  ".zshenv":
+    icon: { glyph: "" }
+  ".zshrc":
+    icon: { glyph: "" }
+  "3D Objects":
+    icon: { glyph: "" }
+  Applications:
+    icon: { glyph: "" }
+  authorized_keys:
+    icon: { glyph: "" }
+  bashrc:
+    icon: { glyph: "" }
+  Brewfile:
+    icon: { glyph: "" }
+  "Brewfile.lock.json":
+    icon: { glyph: "" }
+  build:
+    icon: { glyph: "" }
+  "CHANGELOG.md":
+    icon: { glyph: "" }
+  COMMIT_EDITMSG:
+    icon: { glyph: "" }
+  "compose.yaml":
+    icon: { glyph: "" }
+  "compose.yml":
+    icon: { glyph: "" }
+  config:
+    icon: { glyph: "" }
+  "config.status":
+    icon: { glyph: "" }
+  "configure.ac":
+    icon: { glyph: "" }
+  "configure.in":
+    icon: { glyph: "" }
+  Contacts:
+    icon: { glyph: "" }
+  crontab:
+    icon: { glyph: "" }
+  crypttab:
+    icon: { glyph: "" }
+  "csh.cshrc":
+    icon: { glyph: "" }
+  "csh.login":
+    icon: { glyph: "" }
+  "csh.logout":
+    icon: { glyph: "" }
   Desktop:
     icon: { glyph: "" }
+  "docker-compose.yaml":
+    icon: { glyph: "" }
+  "docker-compose.yml":
+    icon: { glyph: "" }
+  Dockerfile:
+    icon: { glyph: "" }
   Documents:
     icon: { glyph: "" }
   Downloads:
     icon: { glyph: "" }
-  Pictures:
-    icon: { glyph: "" }
-  Music:
-    icon: { glyph: "" }
-  Movies:
-    icon: { glyph: "" }
-  Videos:
-    icon: { glyph: "" }
-  Public:
+  environment:
+    icon: { glyph: "" }
+  Favorites:
+    icon: { glyph: "" }
+  hidden:
     icon: { glyph: "" }
+  home:
+    icon: { glyph: "" }
+  hostname:
+    icon: { glyph: "" }
+  id_dsa:
+    icon: { glyph: "" }
+  id_ecdsa:
+    icon: { glyph: "" }
+  id_ecdsa_sk:
+    icon: { glyph: "" }
+  id_ed25519:
+    icon: { glyph: "" }
+  id_ed25519_sk:
+    icon: { glyph: "" }
+  id_rsa:
+    icon: { glyph: "" }
+  inputrc:
+    icon: { glyph: "" }
+  known_hosts:
+    icon: { glyph: "" }
   Library:
     icon: { glyph: "" }
-  Applications:
-    icon: { glyph: "" }
-
-  # Common dotfiles & project files
-  .bashrc:
-    icon: { glyph: "" }
-  .bash_profile:
-    icon: { glyph: "" }
-  .bash_history:
-    icon: { glyph: "" }
-  .bash_logout:
-    icon: { glyph: "" }
-  .profile:
-    icon: { glyph: "" }
-  .zshrc:
-    icon: { glyph: "" }
-  .zprofile:
-    icon: { glyph: "" }
-  .zshenv:
-    icon: { glyph: "" }
-  .zsh_history:
-    icon: { glyph: "" }
-  .zlogin:
-    icon: { glyph: "" }
-  .inputrc:
-    icon: { glyph: "" }
-  .env:
-    icon: { glyph: "" }
-  .env.local:
-    icon: { glyph: "" }
-  .env.example:
-    icon: { glyph: "" }
-  .editorconfig:
-    icon: { glyph: "" }
-  .gitignore:
-    icon: { glyph: "" }
-  .gitattributes:
-    icon: { glyph: "" }
-  .gitmodules:
-    icon: { glyph: "" }
-  Dockerfile:
-    icon: { glyph: "" }
-  docker-compose.yml:
-    icon: { glyph: "" }
-  docker-compose.yaml:
-    icon: { glyph: "" }
-  compose.yml:
-    icon: { glyph: "" }
-  compose.yaml:
-    icon: { glyph: "" }
-  .dockerignore:
-    icon: { glyph: "" }
-  Makefile:
-    icon: { glyph: "" }
-  README.md:
-    icon: { glyph: "" }
-  CHANGELOG.md:
-    icon: { glyph: "" }
   LICENSE:
     icon: { glyph: "" }
+  Links:
+    icon: { glyph: "" }
+  Mail:
+    icon: { glyph: "" }
+  Makefile:
+    icon: { glyph: "" }
+  Movies:
+    icon: { glyph: "" }
+  Music:
+    icon: { glyph: "" }
+  node_modules:
+    icon: { glyph: "" }
+  OneDrive:
+    icon: { glyph: "" }
+  "pam.d":
+    icon: { glyph: "" }
+  Pictures:
+    icon: { glyph: "" }
+  profile:
+    icon: { glyph: "" }
+  Public:
+    icon: { glyph: "" }
+  README:
+    icon: { glyph: "" }
+  "README.md":
+    icon: { glyph: "" }
+  "Recorded Calls":
+    icon: { glyph: "" }
+  "renovate.json":
+    icon: { glyph: "" }
+  "robots.txt":
+    icon: { glyph: "" }
+  "Saved Games":
+    icon: { glyph: "" }
+  Searches:
+    icon: { glyph: "" }
+  SECURITY:
+    icon: { glyph: "" }
+  "SECURITY.md":
+    icon: { glyph: "" }
+  shells:
+    icon: { glyph: "" }
+  src:
+    icon: { glyph: "" }
+  ssh:
+    icon: { glyph: "" }
+  "sudoers.d":
+    icon: { glyph: "" }
+  sxhkdrc:
+    icon: { glyph: "" }
+  Videos:
+    icon: { glyph: "" }
+  vlcrc:
+    icon: { glyph: "" }
+  "webpack.config.js":
+    icon: { glyph: "" }
+  zlogin:
+    icon: { glyph: "" }
+  zlogout:
+    icon: { glyph: "" }
+  zprofile:
+    icon: { glyph: "" }
+  zshenv:
+    icon: { glyph: "" }
+  zshrc:
+    icon: { glyph: "" }
 
 extensions:
-  # Shells & scripts
-  sh:
-    icon: { glyph: "" }
+  "123dx":
+    icon: { glyph: "" }
+  "3dm":
+    icon: { glyph: "" }
+  "3mf":
+    icon: { glyph: "" }
+  age:
+    icon: { glyph: "" }
+  asc:
+    icon: { glyph: "" }
+  ass:
+    icon: { glyph: "" }
   bash:
-    icon: { glyph: "" }
-  zsh:
-    icon: { glyph: "" }
-  fish:
-    icon: { glyph: "" }
-  ps1:
-    icon: { glyph: "" }
-  psm1:
-    icon: { glyph: "" }
-  psd1:
     icon: { glyph: "" }
   bat:
     icon: { glyph: "" }
-  cmd:
-    icon: { glyph: "" }
-
-  # Config & data
-  toml:
-    icon: { glyph: "" }
-  yml:
-    icon: { glyph: "" }
-  yaml:
-    icon: { glyph: "" }
-  ini:
-    icon: { glyph: "" }
+  blend:
+    icon: { glyph: "" }
+  brep:
+    icon: { glyph: "" }
+  catpart:
+    icon: { glyph: "" }
+  catproduct:
+    icon: { glyph: "" }
   cfg:
     icon: { glyph: "" }
+  cmd:
+    icon: { glyph: "" }
   conf:
     icon: { glyph: "" }
+  config:
+    icon: { glyph: "" }
+  cow:
+    icon: { glyph: "" }
+  crdownload:
+    icon: { glyph: "" }
+  cs:
+    icon: { glyph: "" }
+  csproj:
+    icon: { glyph: "" }
+  csx:
+    icon: { glyph: "" }
+  cue:
+    icon: { glyph: "" }
+  dot:
+    icon: { glyph: "" }
+  download:
+    icon: { glyph: "" }
+  dwg:
+    icon: { glyph: "" }
+  dxf:
+    icon: { glyph: "" }
   env:
     icon: { glyph: "" }
-  lock:
+  eps:
+    icon: { glyph: "" }
+  f:
+    icon: { glyph: "" }
+  f3d:
+    icon: { glyph: "" }
+  f3z:
+    icon: { glyph: "" }
+  f90:
+    icon: { glyph: "" }
+  fbx:
+    icon: { glyph: "" }
+  fdmdownload:
+    icon: { glyph: "" }
+  fish:
+    icon: { glyph: "" }
+  for:
+    icon: { glyph: "" }
+  gba:
+    icon: { glyph: "" }
+  gcode:
+    icon: { glyph: "" }
+  git:
+    icon: { glyph: "" }
+  gleam:
+    icon: { glyph: "" }
+  gpg:
     icon: { glyph: "" }
+  gv:
+    icon: { glyph: "" }
+  hc:
+    icon: { glyph: "" }
+  hex:
+    icon: { glyph: "" }
+  iam:
+    icon: { glyph: "" }
+  ifc:
+    icon: { glyph: "" }
+  ige:
+    icon: { glyph: "" }
+  iges:
+    icon: { glyph: "" }
+  igs:
+    icon: { glyph: "" }
+  ini:
+    icon: { glyph: "" }
+  ipt:
+    icon: { glyph: "" }
   json:
     icon: { glyph: "" }
   jsonc:
     icon: { glyph: "" }
-
-  # Docs & logs
+  kbx:
+    icon: { glyph: "" }
+  lisp:
+    icon: { glyph: "" }
+  lock:
+    icon: { glyph: "" }
+  lrc:
+    icon: { glyph: "" }
+  m3u:
+    icon: { glyph: "" }
+  m3u8:
+    icon: { glyph: "" }
   md:
     icon: { glyph: "" }
+  md5:
+    icon: { glyph: "" }
   mdx:
     icon: { glyph: "" }
-  txt:
-    icon: { glyph: "" }
-  log:
-    icon: { glyph: "" }
-  pdf:
-    icon: { glyph: "" }
-
-  # Common languages
-  py:
-    icon: { glyph: "" }
-  js:
-    icon: { glyph: "" }
-  mjs:
-    icon: { glyph: "" }
-  cjs:
-    icon: { glyph: "" }
-  ts:
-    icon: { glyph: "" }
-  mts:
-    icon: { glyph: "" }
-  cts:
-    icon: { glyph: "" }
-  jsx:
-    icon: { glyph: "" }
-  tsx:
-    icon: { glyph: "" }
-  go:
-    icon: { glyph: "" }
-  rs:
-    icon: { glyph: "" }
-  java:
-    icon: { glyph: "" }
-  php:
-    icon: { glyph: "" }
-  lua:
-    icon: { glyph: "" }
-  cs:
+  mid:
+    icon: { glyph: "" }
+  mo:
+    icon: { glyph: "" }
+  ninja:
+    icon: { glyph: "" }
+  nsp:
+    icon: { glyph: "" }
+  obj:
+    icon: { glyph: "" }
+  opam:
+    icon: { glyph: "" }
+  opml:
     icon: { glyph: "" }
-  html:
-    icon: { glyph: "" }
-  htm:
-    icon: { glyph: "" }
-  css:
-    icon: { glyph: "" }
-  scss:
-    icon: { glyph: "" }
-  xml:
+  part:
+    icon: { glyph: "" }
+  pls:
+    icon: { glyph: "" }
+  ply:
+    icon: { glyph: "" }
+  po:
+    icon: { glyph: "" }
+  pot:
+    icon: { glyph: "" }
+  ps:
+    icon: { glyph: "" }
+  ps1:
+    icon: { glyph: "" }
+  psd1:
+    icon: { glyph: "" }
+  psm:
+    icon: { glyph: "" }
+  psm1:
+    icon: { glyph: "" }
+  pub:
+    icon: { glyph: "" }
+  qm:
+    icon: { glyph: "" }
+  readme:
+    icon: { glyph: "" }
+  sal:
+    icon: { glyph: "" }
+  sbt:
+    icon: { glyph: "" }
+  sch:
     icon: { glyph: "" }
-  sql:
-    icon: { glyph: "" }
-  db:
-    icon: { glyph: "" }
-  sqlite:
-    icon: { glyph: "" }
-
-  # Archives & media
-  zip:
-    icon: { glyph: "" }
-  tar:
-    icon: { glyph: "" }
-  gz:
-    icon: { glyph: "" }
-  tgz:
-    icon: { glyph: "" }
-  xz:
-    icon: { glyph: "" }
-  bz2:
-    icon: { glyph: "" }
-  7z:
-    icon: { glyph: "" }
-  rar:
-    icon: { glyph: "" }
-  zst:
-    icon: { glyph: "" }
-  png:
-    icon: { glyph: "" }
-  jpg:
-    icon: { glyph: "" }
-  jpeg:
-    icon: { glyph: "" }
-  gif:
-    icon: { glyph: "" }
-  webp:
-    icon: { glyph: "" }
+  schdoc:
+    icon: { glyph: "" }
+  sf2:
+    icon: { glyph: "" }
+  sfz:
+    icon: { glyph: "" }
+  sh:
+    icon: { glyph: "" }
+  sha1:
+    icon: { glyph: "" }
+  sha224:
+    icon: { glyph: "" }
+  sha256:
+    icon: { glyph: "" }
+  sha384:
+    icon: { glyph: "" }
+  sha512:
+    icon: { glyph: "" }
+  sig:
+    icon: { glyph: "" }
+  signature:
+    icon: { glyph: "" }
+  skp:
+    icon: { glyph: "" }
+  sldasm:
+    icon: { glyph: "" }
+  sldprt:
+    icon: { glyph: "" }
+  slvs:
+    icon: { glyph: "" }
+  sr:
+    icon: { glyph: "" }
+  srt:
+    icon: { glyph: "" }
+  ssa:
+    icon: { glyph: "" }
+  ste:
+    icon: { glyph: "" }
+  step:
+    icon: { glyph: "" }
+  stl:
+    icon: { glyph: "" }
+  stp:
+    icon: { glyph: "" }
+  sub:
+    icon: { glyph: "" }
+  sv:
+    icon: { glyph: "" }
   svg:
     icon: { glyph: "" }
+  svh:
+    icon: { glyph: "" }
+  tbc:
+    icon: { glyph: "" }
+  tcl:
+    icon: { glyph: "" }
+  tf:
+    icon: { glyph: "" }
+  tfstate:
+    icon: { glyph: "" }
+  tfvars:
+    icon: { glyph: "" }
+  tml:
+    icon: { glyph: "" }
+  toml:
+    icon: { glyph: "" }
+  typ:
+    icon: { glyph: "" }
+  vhdl:
+    icon: { glyph: "" }
+  vhs:
+    icon: { glyph: "" }
+  vsix:
+    icon: { glyph: "" }
+  vue:
+    icon: { glyph: "" }
+  wrl:
+    icon: { glyph: "" }
+  wrz:
+    icon: { glyph: "" }
+  x_b:
+    icon: { glyph: "" }
+  x_t:
+    icon: { glyph: "" }
+  xaml:
+    icon: { glyph: "" }
+  xci:
+    icon: { glyph: "" }
+  xml:
+    icon: { glyph: "" }
+  xul:
+    icon: { glyph: "" }
+  yaml:
+    icon: { glyph: "" }
+  yml:
+    icon: { glyph: "" }
+  z64:
+    icon: { glyph: "" }
+  zsh:
+    icon: { glyph: "" }
+  "zsh-theme":
+    icon: { glyph: "" }
