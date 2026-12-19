@@ -121,9 +121,19 @@ if (Get-Module -Name PSReadLine) {
     catch {}
 }
 
-# 4. Modern CLI integrations (zoxide, delta)
+# 4. Modern CLI integrations (zoxide, delta, yazi)
 if (-not $env:GIT_PAGER -and (_TermKit-FindBin "delta.exe")) {
     $env:GIT_PAGER = "delta"
+}
+if (-not $env:YAZI_FILE_ONE) {
+    $fileExtra = @()
+    if ($env:ProgramFiles) { $fileExtra += Join-Path $env:ProgramFiles "Git\usr\bin\file.exe" }
+    if (${env:ProgramFiles(x86)}) { $fileExtra += Join-Path ${env:ProgramFiles(x86)} "Git\usr\bin\file.exe" }
+    if ($env:USERPROFILE) { $fileExtra += Join-Path $env:USERPROFILE "scoop\apps\git\current\usr\bin\file.exe" }
+    if ($env:SCOOP) { $fileExtra += Join-Path $env:SCOOP "apps\git\current\usr\bin\file.exe" }
+    if ($env:SCOOP_GLOBAL) { $fileExtra += Join-Path $env:SCOOP_GLOBAL "apps\git\current\usr\bin\file.exe" }
+    $fileBin = _TermKit-FindBin "file.exe" $fileExtra
+    if ($fileBin) { $env:YAZI_FILE_ONE = $fileBin }
 }
 $zoxBin = _TermKit-FindBin "zoxide.exe"
 if ($zoxBin) {
