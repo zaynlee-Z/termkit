@@ -1,78 +1,106 @@
-# Starship terminal configuration
+# TermKit · Starship Terminal Config
 
-一套轻量的 Starship 配置，适用于：
+一套轻量、跨平台、开箱即用的 Starship 终端提示符工具箱，适用于：
 
-- Windows PowerShell 7（`pwsh`）
-- Windows PowerShell 5.1（`powershell.exe`）
-- WSL Ubuntu / Debian
-- 原生 Ubuntu / Debian
-- Bash / Fish
+- **macOS**：Zsh（默认）/ Bash / Fish（支持 Apple Silicon & Intel，优先 Homebrew，无 root 回退 `~/.local/bin`）
+- **Linux / WSL**：Ubuntu / Debian / CentOS / Arch 等，Bash / Zsh / Fish（支持普通用户无 `sudo` 本地安装）
+- **Windows**：PowerShell 7（`pwsh`）、Windows PowerShell 5.1、WSL 同步、可选 Git Bash
+- **终端软件**：Termius（原生支持默认配置）、Windows Terminal、iTerm2、macOS Terminal.app、VS Code 集成终端
 
-## 说明
+> 不提交任何可执行二进制，不入侵 Termius 等终端软件本体；所有文件修改前均自动生成时间戳备份，并支持幂等更新与一键卸载。
 
-这个目录包含配置和安装脚本，不把 Starship 可执行文件提交到 GitHub。脚本会安装或调用本机已有的 Starship，并把 `starship.toml` 写入当前用户的配置目录。
+## 风格与预设
 
-当前风格：
+- **默认配置（`starship.toml`）**：标准 ANSI 16 色（自动适配浅/深色主题）、无方括号、两行布局、第二行 `>` / `<`（支持 Vim 模式）、模块间双空格、仅 SSH 时显示 `@hostname`；包含 12 个 Nerd Font 图标（Termius 及常见 Nerd Font 终端开箱即用）。
+- **纯 ASCII 无图标预设（`starship.plain.toml`）**：零图标、零特殊字体依赖，任何系统的默认字体（含全新 macOS / Ubuntu / Debian / 老旧终端）均无方框乱码。安装时加 `--plain`（Unix）或 `-Plain`（Windows）即可切换。
 
-- Starship 默认模块配色，接近 Bracketed Segments 预设
-- 无可见方括号
-- 图标与内容一个空格
-- 模块之间两个英文空格
-- 两行布局，第二行是 `>`
-- 不修改 Termius 应用本身
+---
 
-## Windows
+## 一键安装（推送 GitHub 后可直接使用）
 
-在本目录运行：
+> 推送前请将下面及脚本中的 `YOUR_GITHUB_USER/termkit` 替换为你的实际仓库地址。
+
+### macOS / Linux / WSL
+
+```bash
+# 默认（Nerd Font / Termius 推荐）
+curl -fsSL https://raw.githubusercontent.com/YOUR_GITHUB_USER/termkit/master/install.sh | bash
+
+# 纯 ASCII 无图标版（任意默认字体零乱码）
+curl -fsSL https://raw.githubusercontent.com/YOUR_GITHUB_USER/termkit/master/install.sh | bash -s -- --plain
+```
+
+### Windows（PowerShell 7 / PowerShell 5.1）
+
+```powershell
+# 默认
+irm https://raw.githubusercontent.com/YOUR_GITHUB_USER/termkit/master/install-windows.ps1 | iex
+
+# 纯 ASCII 无图标版
+$env:TERMKIT_PLAIN = "1"; irm https://raw.githubusercontent.com/YOUR_GITHUB_USER/termkit/master/install-windows.ps1 | iex
+```
+
+---
+
+## 本地克隆安装
+
+### macOS / Linux / WSL / Git Bash
+
+```bash
+chmod +x install.sh
+./install.sh
+```
+
+常用参数：
+
+```bash
+./install.sh --plain               # 使用纯 ASCII 无图标配置
+./install.sh --shell zsh           # 仅配置指定 Shell（auto|bash|zsh|fish|all）
+./install.sh --no-install          # 仅部署配置与 Shell Hook，不安装 starship 二进制
+./install.sh --uninstall           # 移除写入 Shell rc 的托管块（自动备份）
+```
+
+> 保留了 `install-linux.sh` 作为兼容包装脚本，直接转发到 `install.sh`。
+
+安装行为：
+
+1. 自动备份并写入 `${XDG_CONFIG_HOME:-$HOME/.config}/starship.toml`；
+2. 未安装 Starship 时：macOS 优先使用 `brew install starship`，其余环境或无 `sudo` 时安装到 `~/.local/bin`（root 用户安装到 `/usr/local/bin`）；
+3. 自动检测并配置 `zsh`（`~/.zshrc`）、`bash`（`~/.bashrc`，macOS 与 Git Bash 同步处理 `~/.bash_profile`）、`fish`（`config.fish`），所有 Hook 均包含交互式终端与 `TERM != dumb` 防护。
+
+### Windows
+
+在本目录打开 PowerShell 7（或 PowerShell 5.1）：
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass
 .\install-windows.ps1
 ```
 
-如果需要自动通过 `winget` 或 `scoop` 安装 Starship：
+常用参数：
 
 ```powershell
-.\install-windows.ps1 -InstallStarship
+.\install-windows.ps1 -InstallStarship          # 自动通过 winget 或 scoop 安装 Starship
+.\install-windows.ps1 -Plain                    # 使用纯 ASCII 无图标配置
+.\install-windows.ps1 -WslDistro Ubuntu-24.04   # 指定同步到某个 WSL 发行版
+.\install-windows.ps1 -AllWsl                   # 同步到所有有效 WSL 发行版（自动过滤 docker-desktop）
+.\install-windows.ps1 -InitWsl                  # 若 WSL 内未装 Starship，自动在 WSL 内执行 install.sh
+.\install-windows.ps1 -SkipWsl                  # 只配置 Windows，不操作 WSL
+.\install-windows.ps1 -ConfigureGitBash         # 可选：同步配置 Git Bash 的 ~/.bashrc
+.\install-windows.ps1 -Uninstall                # 移除写入 PowerShell profile 的托管块
 ```
 
-指定 WSL 发行版：
+> **关于 CMD**：Starship 官方不支持原生 `cmd.exe`，如需在 CMD 中使用请先安装 [Clink](https://chrisant996.github.io/clink/)。
 
-```powershell
-.\install-windows.ps1 -WslDistro Ubuntu-24.04
-.\install-windows.ps1 -WslDistro Debian
-```
+---
 
-只配置 Windows，不写入 WSL：
+## 备份、恢复与卸载
 
-```powershell
-.\install-windows.ps1 -SkipWsl
-```
-
-脚本会处理 `pwsh`、`powershell.exe` 的 profile，并自动备份旧配置。
-
-## Ubuntu / Debian / WSL 内部
-
-在 Linux 终端中运行：
-
-```bash
-chmod +x install-linux.sh
-./install-linux.sh
-```
-
-脚本会：
-
-1. 备份并写入 `~/.config/starship.toml`；
-2. Starship 不存在时使用官方安装脚本安装；
-3. 配置 Bash；
-4. 如果已安装 Fish，则配置 Fish。
-
-## 恢复
-
-每次替换前都会生成类似下面的备份：
-
-```text
-starship.toml.bak-20261219-161509
-```
-
-把备份文件复制回 `~/.config/starship.toml` 即可恢复。
+- 每次修改 `starship.toml` 或 Shell 配置文件前，都会生成时间戳备份：
+  ```text
+  starship.toml.bak-20261219-204600
+  .zshrc.bak-20261219-204600
+  Microsoft.PowerShell_profile.ps1.bak-20261219-204600
+  ```
+- **恢复配置**：将对应 `.bak-*` 文件覆盖回原文件即可。
+- **干净卸载**：运行 `./install.sh --uninstall` 或 `.\install-windows.ps1 -Uninstall`，脚本会移除 `# >>> termkit-starship >>>` 托管块并保留备份。

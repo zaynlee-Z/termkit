@@ -2,33 +2,39 @@
 
 add_newline = false
 command_timeout = 1000
-scan_timeout = 30
+scan_timeout = 100
 
-format = "$username$directory$git_branch$git_status$python$nodejs$java$rust$golang$conda$time$cmd_duration\n$character"
+format = "$username$hostname  $directory$git_branch$git_status$python$nodejs$java$rust$golang$conda$time$cmd_duration\n$character"
 
 [username]
 show_always = true
 style_user = "yellow bold"
 style_root = "red bold"
-format = "[ $user]($style)  "
+format = "[ $user]($style)"
+
+[hostname]
+ssh_only = true
+style = "yellow bold"
+format = "[@$hostname]($style)"
 
 [directory]
 style = "cyan bold"
-format = "[ $path]($style)  "
+format = "[ $path]($style)[$read_only]($read_only_style)  "
 truncation_length = 3
 truncation_symbol = ".../"
 read_only = " ro"
+read_only_style = "red bold"
 
 [git_branch]
-symbol = ""
 style = "bold purple"
 format = "[ $branch]($style)  "
+truncation_length = 28
 truncation_symbol = "..."
 
 [git_status]
 style = "red bold"
 format = "[ $all_status$ahead_behind]($style)  "
-conflicted = "!"
+conflicted = "="
 ahead = "⇡"
 behind = "⇣"
 diverged = "⇕"
@@ -40,35 +46,29 @@ renamed = "»"
 deleted = "✘"
 
 [python]
-symbol = ""
 style = "yellow bold"
-format = "[ py:$version]($style)  "
+format = "[ py:$version]($style)[(\\($virtualenv\\))]($style)  "
 
 [nodejs]
-symbol = ""
 style = "bold green"
 format = "[ node:$version]($style)  "
 
 [java]
-symbol = ""
-style = "red dimmed"
+style = "red"
 format = "[ java:$version]($style)  "
 
 [rust]
-symbol = ""
 style = "bold red"
 format = "[ rust:$version]($style)  "
 
 [golang]
-symbol = ""
 style = "bold cyan"
 format = "[ go:$version]($style)  "
 
 [conda]
-symbol = ""
 style = "green bold"
 format = "[ env:$environment]($style)  "
-ignore_base = false
+ignore_base = true
 
 [time]
 disabled = false
@@ -78,7 +78,7 @@ format = "[ $time]($style)  "
 
 [cmd_duration]
 disabled = false
-show_milliseconds = true
+show_milliseconds = false
 style = "yellow bold"
 format = "[ $duration]($style)  "
 min_time = 2000
