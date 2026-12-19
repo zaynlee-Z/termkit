@@ -94,6 +94,12 @@ function y {
     }
 }
 
+# --- Open in System File Manager / Default App (fm [path]) ---
+function fm {
+    param([string]$Path = ".")
+    Invoke-Item -LiteralPath $Path
+}
+
 # --- Navigation (.. [N], ...) ---
 function .. {
     $n = 1
@@ -203,6 +209,7 @@ TermKit v2.0 - 轻量跨平台终端提效工具箱（系统原语 ls/cat/cd/rm/
     lt [-N] [路径]     目录树（默认 2 层，如 lt -3） (eza -> Get-ChildItem -Depth)
     bcat <文件>        语法高亮查看（无边框易复制）  (bat -> Get-Content)
     y  [路径]          交互式文件管理器（支持看图）  (yazi，按 q 退出并切目录)
+    fm [路径]          用系统资源管理器打开当前目录  (Explorer / 默认程序)
 
   导航与搜索
     .. [N] / ...       向上跳 1 或 N 级 / 上 2 级    (如 .. 3)
@@ -257,6 +264,7 @@ Shortcuts:
     lt [-N] [path]     Directory tree (default 2, e.g. lt -3) (eza -> Get-ChildItem -Depth)
     bcat <file>        Syntax-highlighted copy-safe view (bat -> Get-Content)
     y  [path]          Interactive file & image manager  (yazi, cd on quit)
+    fm [path]          Open path in Windows Explorer     (Invoke-Item)
 
   Navigation & Search
     .. [N] / ...       Up 1 or N dirs / up 2 dirs    (e.g. .. 3)

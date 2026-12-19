@@ -3,7 +3,7 @@
 
 # Clear any pre-existing aliases (e.g. Ubuntu/Debian default `alias ll='ls -alF'` or OMZ `gst`)
 # before defining functions, otherwise Bash/Zsh expands the alias and throws a syntax error on `name() {`.
-for _tk_fn in .. l ll la lt bcat y lg mkcd ff ports gst gd gds glog termkit; do
+for _tk_fn in .. l ll la lt bcat y fm lg mkcd ff ports gst gd gds glog termkit; do
   unalias "$_tk_fn" 2>/dev/null || true
 done
 unset _tk_fn
@@ -118,6 +118,29 @@ y() {
     builtin cd -- "$cwd"
   fi
   rm -f -- "$tmp"
+}
+
+# --- Open in System File Manager / Default App (fm [path]) ---
+fm() {
+  local target="${1:-.}"
+  local os_name
+  os_name="$(uname -s 2>/dev/null || echo Unknown)"
+  if [ "$os_name" = "Darwin" ]; then
+    open "$target"
+  elif [ "$os_name" = "Linux" ] && grep -qiE 'microsoft|wsl' /proc/version 2>/dev/null && command -v explorer.exe >/dev/null 2>&1 && command -v wslpath >/dev/null 2>&1; then
+    explorer.exe "$(wslpath -w "$target")" >/dev/null 2>&1 || true
+  elif case "$os_name" in MINGW*|MSYS*|CYGWIN*) true ;; *) false ;; esac; then
+    if command -v cygpath >/dev/null 2>&1; then
+      explorer.exe "$(cygpath -w "$target")" >/dev/null 2>&1 || true
+    else
+      explorer.exe "$target" >/dev/null 2>&1 || true
+    fi
+  elif command -v xdg-open >/dev/null 2>&1; then
+    (nohup xdg-open "$target" >/dev/null 2>&1 &)
+  else
+    echo "fm: no GUI file manager available in this session." >&2
+    return 1
+  fi
 }
 
 # --- Navigation (.. [N], ...) ---
@@ -238,6 +261,7 @@ TermKit v2.0 — 轻量跨平台终端提效工具箱（系统原语 ls/cat/cd/r
     lt [-N] [路径]     目录树（默认 2 层，如 lt -3） (eza -> tree -> find)
     bcat <文件>        语法高亮查看（无边框易复制）  (bat/batcat -> cat)
     y  [路径]          交互式文件管理器（支持看图）  (yazi，按 q 退出并切目录)
+    fm [路径]          用系统文件管理器打开当前目录  (Finder / Explorer / xdg-open)
 
   导航与搜索
     .. [N] / ...       向上跳 1 或 N 级 / 上 2 级    (如 .. 3)
@@ -289,6 +313,7 @@ Shortcuts:
     lt [-N] [path]     Directory tree (default 2, e.g. lt -3) (eza -> tree -> find)
     bcat <file>        Syntax-highlighted copy-safe view (bat/batcat -> cat)
     y  [path]          Interactive file & image manager  (yazi, cd on quit)
+    fm [path]          Open path in system file manager  (Finder / Explorer / xdg-open)
 
   Navigation & Search
     .. [N] / ...       Up 1 or N dirs / up 2 dirs    (e.g. .. 3)

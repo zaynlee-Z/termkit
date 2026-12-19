@@ -114,6 +114,25 @@ function y --description "Interactive file & image manager (yazi, cd on quit)"
     rm -f -- "$tmp"
 end
 
+# --- Open in System File Manager / Default App (fm [path]) ---
+function fm --description "Open path in system file manager (Finder / Explorer / xdg-open)"
+    set -l target "."
+    if test (count $argv) -gt 0
+        set target $argv[1]
+    end
+    set -l os_name (uname -s 2>/dev/null)
+    if test "$os_name" = "Darwin"
+        open "$target"
+    else if test "$os_name" = "Linux"; and grep -qiE 'microsoft|wsl' /proc/version 2>/dev/null; and type -q explorer.exe; and type -q wslpath
+        explorer.exe (wslpath -w "$target") >/dev/null 2>&1; or true
+    else if type -q xdg-open
+        nohup xdg-open "$target" >/dev/null 2>&1 &
+    else
+        echo "fm: no GUI file manager available in this session." >&2
+        return 1
+    end
+end
+
 # --- Navigation (.. [N], ...) ---
 function .. --description "Go up 1 or N directories (e.g. .. 3)"
     set -l n 1
@@ -245,6 +264,7 @@ function _termkit_help_cn
     echo "    lt [-N] [路径]     目录树（默认 2 层，如 lt -3） (eza -> tree -> find)"
     echo "    bcat <文件>        语法高亮查看（无边框易复制）  (bat/batcat -> cat)"
     echo "    y  [路径]          交互式文件管理器（支持看图）  (yazi，按 q 退出并切目录)"
+    echo "    fm [路径]          用系统文件管理器打开当前目录  (Finder / Explorer / xdg-open)"
     echo ""
     echo "  导航与搜索"
     echo "    .. [N] / ...       向上跳 1 或 N 级 / 上 2 级    (如 .. 3)"
@@ -300,6 +320,7 @@ function termkit --description "TermKit CLI help, status, mode switching, and ca
             echo "    lt [-N] [path]     Directory tree (default 2, e.g. lt -3) (eza -> tree -> find)"
             echo "    bcat <file>        Syntax-highlighted copy-safe view (bat/batcat -> cat)"
             echo "    y  [path]          Interactive file & image manager  (yazi, cd on quit)"
+            echo "    fm [path]          Open path in system file manager  (Finder / Explorer / xdg-open)"
             echo ""
             echo "  Navigation & Search"
             echo "    .. [N] / ...       Up 1 or N dirs / up 2 dirs    (e.g. .. 3)"

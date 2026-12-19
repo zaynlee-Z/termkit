@@ -127,6 +127,12 @@ if (-not $env:GIT_PAGER -and (_TermKit-FindBin "delta.exe")) {
 }
 if (-not $env:YAZI_FILE_ONE) {
     $fileExtra = @()
+    $gitCmd = Get-Command git.exe -ErrorAction SilentlyContinue
+    if ($gitCmd -and $gitCmd.Source) {
+        $gitParent = Split-Path -Parent $gitCmd.Source
+        $gitRoot = Split-Path -Parent $gitParent
+        if ($gitRoot) { $fileExtra += Join-Path $gitRoot "usr\bin\file.exe" }
+    }
     if ($env:ProgramFiles) { $fileExtra += Join-Path $env:ProgramFiles "Git\usr\bin\file.exe" }
     if (${env:ProgramFiles(x86)}) { $fileExtra += Join-Path ${env:ProgramFiles(x86)} "Git\usr\bin\file.exe" }
     if ($env:USERPROFILE) { $fileExtra += Join-Path $env:USERPROFILE "scoop\apps\git\current\usr\bin\file.exe" }
