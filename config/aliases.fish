@@ -21,7 +21,17 @@ function _termkit_eza
     end
 end
 
-# --- Listing & Viewing (ll, la, lt, bcat) ---
+# --- Listing & Viewing (l, ll, la, lt, bcat) ---
+function l --description "Compact horizontal grid list (eza -> ls -C)"
+    if type -q eza
+        _termkit_eza --group-directories-first $argv
+    else if test (uname -s) = "Darwin"
+        command ls -CG $argv
+    else
+        command ls -CF --color=auto $argv
+    end
+end
+
 function ll --description "Long directory list (eza -> ls)"
     if type -q eza
         _termkit_eza -lh --group-directories-first --git $argv
@@ -150,6 +160,7 @@ function termkit --description "TermKit CLI help, status, and cache management"
             echo ""
             echo "Shortcuts:"
             echo "  View & List"
+            echo "    l  [path]          Compact horizontal grid list      (eza -> ls -C)"
             echo "    ll [path]          Long list with sizes & git status (eza -> ls)"
             echo "    la [path]          Long list including hidden files  (eza -> ls -A)"
             echo "    lt [path]          2-level directory tree            (eza -> tree -> find)"

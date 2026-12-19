@@ -3,7 +3,7 @@
 
 # Clear any pre-existing aliases (e.g. Ubuntu/Debian default `alias ll='ls -alF'` or OMZ `gst`)
 # before defining functions, otherwise Bash/Zsh expands the alias and throws a syntax error on `name() {`.
-for _tk_fn in ll la lt bcat mkcd ff ports gst gd gds glog termkit; do
+for _tk_fn in l ll la lt bcat mkcd ff ports gst gd gds glog termkit; do
   unalias "$_tk_fn" 2>/dev/null || true
 done
 unset _tk_fn
@@ -31,7 +31,17 @@ _termkit_eza() {
   fi
 }
 
-# --- Listing & Viewing (ll, la, lt, bcat) ---
+# --- Listing & Viewing (l, ll, la, lt, bcat) ---
+l() {
+  if command -v eza >/dev/null 2>&1; then
+    _termkit_eza --group-directories-first "$@"
+  elif [ "$(uname -s 2>/dev/null)" = "Darwin" ]; then
+    command ls -CG "$@"
+  else
+    command ls -CF --color=auto "$@"
+  fi
+}
+
 ll() {
   if command -v eza >/dev/null 2>&1; then
     _termkit_eza -lh --group-directories-first --git "$@"
@@ -136,6 +146,7 @@ Usage:
 
 Shortcuts:
   View & List
+    l  [path]          Compact horizontal grid list      (eza -> ls -C)
     ll [path]          Long list with sizes & git status (eza -> ls)
     la [path]          Long list including hidden files  (eza -> ls -A)
     lt [path]          2-level directory tree            (eza -> tree -> find)

@@ -80,7 +80,8 @@ irm https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install-windows.ps1
 
 | 分类 | 命令 | 作用 | 无现代工具时的降级 |
 | :--- | :--- | :--- | :--- |
-| **查看** | `ll [路径]` / `la [路径]` | 详情列表 / 含隐藏文件（大小 + Git 状态） | `eza` → 彩色 `ls -lh` / `Get-ChildItem` |
+| **查看** | `l [路径]` | 紧凑横向多列网格（解决 `pwsh` 竖列 `ls`） | `eza` → `ls -C` / `Format-Wide` |
+| | `ll [路径]` / `la [路径]` | 详情列表 / 含隐藏文件（大小 + Git 状态） | `eza` → 彩色 `ls -lh` / `Get-ChildItem` |
 | | `lt [路径]` | 2 层目录树（防 `node_modules` 刷屏） | `eza` → `tree -L 2` → `find` |
 | | `bcat <文件>` | 语法高亮查看（无行号边框，方便 SSH 拖选复制；`-n` 显行号） | `bat` / `batcat` → `cat` / `Get-Content` |
 | **导航** | `..` / `...` | 返回上 1 级 / 上 2 级目录 | 原生 `cd` |
@@ -186,7 +187,8 @@ Full install is enabled by default; pass a tier or opt-out flag on constrained/o
 
 | Category | Command | Purpose | Native Fallback |
 | :--- | :--- | :--- | :--- |
-| **View** | `ll [path]` / `la [path]` | Long list / include dotfiles (human sizes + git status) | `eza` → colored `ls -lh` / `Get-ChildItem` |
+| **View** | `l [path]` | Compact horizontal multi-column grid | `eza` → `ls -C` / `Format-Wide` |
+| | `ll [path]` / `la [path]` | Long list / include dotfiles (human sizes + git status) | `eza` → colored `ls -lh` / `Get-ChildItem` |
 | | `lt [path]` | Shallow 2-level directory tree | `eza` → `tree -L 2` → `find` |
 | | `bcat <file>` | Syntax-highlighted copy-safe view (add `-n` for line numbers) | `bat` / `batcat` → `cat` / `Get-Content` |
 | **Navigate** | `..` / `...` | Go up 1 / 2 directories | Native `cd` |

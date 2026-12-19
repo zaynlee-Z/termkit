@@ -7,7 +7,16 @@ function _TermKit-EzaIconFlag {
     return "--icons=auto"
 }
 
-# --- Listing & Viewing (ll, la, lt, bcat) ---
+# --- Listing & Viewing (l, ll, la, lt, bcat) ---
+function l {
+    if (Get-Command eza.exe -ErrorAction SilentlyContinue) {
+        & eza.exe --group-directories-first (_TermKit-EzaIconFlag) @args
+    }
+    else {
+        Get-ChildItem @args | Format-Wide -AutoSize
+    }
+}
+
 function ll {
     if (Get-Command eza.exe -ErrorAction SilentlyContinue) {
         & eza.exe -lh --group-directories-first --git (_TermKit-EzaIconFlag) @args
@@ -104,6 +113,7 @@ Usage:
 
 Shortcuts:
   View & List
+    l  [path]          Compact horizontal grid list      (eza -> Format-Wide)
     ll [path]          Long list with sizes & git status (eza -> Get-ChildItem)
     la [path]          Long list including hidden files  (eza -> Get-ChildItem -Force)
     lt [path]          2-level directory tree            (eza -> Get-ChildItem -Depth 1)
