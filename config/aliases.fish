@@ -114,9 +114,26 @@ function y --description "Interactive file & image manager (yazi, cd on quit)"
     rm -f -- "$tmp"
 end
 
-# --- Navigation (.., ...) ---
-function .. --description "Go up 1 directory"
-    cd ..
+# --- Navigation (.. [N], ...) ---
+function .. --description "Go up 1 or N directories (e.g. .. 3)"
+    set -l n 1
+    if test (count $argv) -gt 0
+        if string match -qr '^-[1-9][0-9]*$' -- $argv[1]
+            set n (string sub -s 2 -- $argv[1])
+        else if string match -qr '^[1-9][0-9]*$' -- $argv[1]
+            set n $argv[1]
+        else
+            echo "Usage: .. [levels]" >&2
+            return 1
+        end
+    end
+    set -l target ".."
+    set -l i 1
+    while test $i -lt $n
+        set target "$target/.."
+        set i (math $i + 1)
+    end
+    cd "$target"
 end
 
 function ... --description "Go up 2 directories"
@@ -132,28 +149,40 @@ function mkcd --description "Create directory and cd into it"
     mkdir -p -- $argv[1]; and cd -- $argv[1]
 end
 
-function ff --description "Fast filename search (rg -> find)"
+function ff --description "Fast filename search (ff <pattern> [dir])"
     if test (count $argv) -eq 0
-        echo "Usage: ff <name-pattern>" >&2
+        echo "Usage: ff <name-pattern> [dir]" >&2
         return 1
     end
+    set -l pattern $argv[1]
+    set -l dir "."
+    if test (count $argv) -gt 1
+        set dir $argv[2]
+    end
     if type -q rg
-        rg --files --hidden -g '!.git' | rg -i -- $argv[1]
+        rg --files --hidden -g '!.git' -- "$dir" | rg -i -- "$pattern"
     else
-        command find . -not -path '*/.git/*' -iname "*$argv[1]*" 2>/dev/null
+        command find "$dir" -not -path '*/.git/*' -iname "*$pattern*" 2>/dev/null
     end
 end
 
-function ports --description "List listening TCP ports"
+function ports --description "List listening TCP ports (optional filter)"
+    set -l out ""
     if test (uname -s) = "Darwin"
-        lsof -iTCP -sTCP:LISTEN -P -n
+        set out (lsof -iTCP -sTCP:LISTEN -P -n | string collect)
     else if type -q ss
-        ss -tulpn
+        set out (ss -tulpn | string collect)
     else if type -q netstat
-        netstat -tulpn
+        set out (netstat -tulpn | string collect)
     else
         echo "ports: neither ss, lsof, nor netstat is available" >&2
         return 1
+    end
+    if test (count $argv) -eq 0
+        printf '%s\n' "$out"
+    else
+        set -l q (string lower -- $argv[1])
+        printf '%s\n' "$out" | awk -v q="$q" 'NR == 1 || index(tolower($0), q) > 0'
     end
 end
 
@@ -170,8 +199,22 @@ function gds --wraps="git diff" --description "git diff --staged"
     git diff --staged $argv
 end
 
-function glog --wraps="git log" --description "Compact 20-commit graph log"
-    git log --oneline --graph --decorate -n 20 $argv
+function glog --wraps="git log" --description "Compact graph log (default 20, e.g. glog -5)"
+    set -l n 20
+    set -l rest $argv
+    if test (count $rest) -gt 0
+        if string match -qr '^-[1-9][0-9]*$' -- $rest[1]
+            set n (string sub -s 2 -- $rest[1])
+            set rest $rest[2..-1]
+        else if string match -qr '^[1-9][0-9]*$' -- $rest[1]
+            set n $rest[1]
+            set rest $rest[2..-1]
+        else if test "$rest[1]" = "-n"; and test (count $rest) -ge 2
+            set n $rest[2]
+            set rest $rest[3..-1]
+        end
+    end
+    git log --oneline --graph --decorate -n $n $rest
 end
 
 function lg --wraps="lazygit" --description "Interactive Git TUI (lazygit)"
@@ -204,18 +247,18 @@ function _termkit_help_cn
     echo "    y  [路径]          交互式文件管理器（支持看图）  (yazi，按 q 退出并切目录)"
     echo ""
     echo "  导航与搜索"
-    echo "    .. / ...           返回上 1 级 / 上 2 级目录"
+    echo "    .. [N] / ...       向上跳 1 或 N 级 / 上 2 级    (如 .. 3)"
     echo "    z / zi             智能目录跳转 / 交互选择目录   (zoxide)"
     echo "    Ctrl+R / Ctrl+T    模糊搜索历史命令 / 模糊选文件 (fzf)"
     echo "    mkcd <目录>        创建目录并立即进入"
-    echo "    ff <关键词>        按文件名快速递归查找          (rg -> find)"
-    echo "    ports              查看本机监听 TCP 端口         (lsof / ss / netstat)"
+    echo "    ff <词> [目录]     按文件名递归查找              (rg -> find)"
+    echo "    ports [过滤词]     查监听 TCP 端口（如 ports 3000）(lsof / ss / netstat)"
     echo "    btm / jq           系统性能监控 TUI / JSON 处理  (bottom / jq)"
     echo ""
     echo "  Git（只读查询 + TUI）"
     echo "    gst                git status -sb"
     echo "    gd / gds           git diff / --staged（装 delta 后自动高亮）"
-    echo "    glog               紧凑 20 条提交图"
+    echo "    glog [-N]          紧凑提交图（默认 20 条，如 glog -5）"
     echo "    lg                 交互式 Git TUI                (lazygit)"
     echo ""
     echo "卸载与一键还原:"
@@ -259,18 +302,18 @@ function termkit --description "TermKit CLI help, status, mode switching, and ca
             echo "    y  [path]          Interactive file & image manager  (yazi, cd on quit)"
             echo ""
             echo "  Navigation & Search"
-            echo "    .. / ...           Up 1 / 2 directories"
+            echo "    .. [N] / ...       Up 1 or N dirs / up 2 dirs    (e.g. .. 3)"
             echo "    z / zi             Smart directory jump / interactive picker (zoxide)"
             echo "    Ctrl+R / Ctrl+T    Fuzzy command history / file finder       (fzf)"
             echo "    mkcd <dir>         Create directory and cd into it"
-            echo "    ff <pattern>       Fast filename search (rg -> find)"
-            echo "    ports              List listening TCP ports (lsof / ss / netstat)"
+            echo "    ff <pat> [dir]     Fast filename search (rg -> find)"
+            echo "    ports [filter]     List listening TCP ports (e.g. ports 3000)"
             echo "    btm / jq           System monitor TUI / JSON processor (bottom / jq)"
             echo ""
             echo "  Git (read-only + TUI)"
             echo "    gst                git status -sb"
             echo "    gd / gds           git diff / --staged (auto-highlighted by delta)"
-            echo "    glog               Compact 20-commit graph log"
+            echo "    glog [-N]          Compact graph log (default 20, e.g. glog -5)"
             echo "    lg                 Interactive Git TUI (lazygit)"
             echo ""
             echo "Uninstall / Restore:"

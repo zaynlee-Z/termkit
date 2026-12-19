@@ -3,7 +3,7 @@
 
 # Clear any pre-existing aliases (e.g. Ubuntu/Debian default `alias ll='ls -alF'` or OMZ `gst`)
 # before defining functions, otherwise Bash/Zsh expands the alias and throws a syntax error on `name() {`.
-for _tk_fn in l ll la lt bcat y lg mkcd ff ports gst gd gds glog termkit; do
+for _tk_fn in .. l ll la lt bcat y lg mkcd ff ports gst gd gds glog termkit; do
   unalias "$_tk_fn" 2>/dev/null || true
 done
 unset _tk_fn
@@ -120,8 +120,25 @@ y() {
   rm -f -- "$tmp"
 }
 
-# --- Navigation (.., ...) ---
-alias ..='cd ..'
+# --- Navigation (.. [N], ...) ---
+..() {
+  local n="${1:-1}"
+  case "$n" in
+    -[1-9]|-[1-9][0-9]*) n="${n#-}" ;;
+    [1-9]|[1-9][0-9]*) ;;
+    *)
+      echo "Usage: .. [levels]" >&2
+      return 1
+      ;;
+  esac
+  local target=".."
+  local i=1
+  while [ "$i" -lt "$n" ]; do
+    target="$target/.."
+    i=$((i + 1))
+  done
+  cd "$target"
+}
 alias ...='cd ../..'
 
 # --- Quick Utilities (mkcd, ff, ports) ---
@@ -135,26 +152,36 @@ mkcd() {
 
 ff() {
   if [ $# -eq 0 ]; then
-    echo "Usage: ff <name-pattern>" >&2
+    echo "Usage: ff <name-pattern> [dir]" >&2
     return 1
   fi
+  local pattern="$1"
+  local dir="${2:-.}"
   if command -v rg >/dev/null 2>&1; then
-    rg --files --hidden -g '!.git' | rg -i -- "$1"
+    rg --files --hidden -g '!.git' -- "$dir" | rg -i -- "$pattern"
   else
-    command find . -not -path '*/.git/*' -iname "*$1*" 2>/dev/null
+    command find "$dir" -not -path '*/.git/*' -iname "*$pattern*" 2>/dev/null
   fi
 }
 
 ports() {
+  local raw=""
   if [ "$(uname -s 2>/dev/null)" = "Darwin" ]; then
-    lsof -iTCP -sTCP:LISTEN -P -n
+    raw="$(lsof -iTCP -sTCP:LISTEN -P -n)"
   elif command -v ss >/dev/null 2>&1; then
-    ss -tulpn
+    raw="$(ss -tulpn)"
   elif command -v netstat >/dev/null 2>&1; then
-    netstat -tulpn
+    raw="$(netstat -tulpn)"
   else
     echo "ports: neither ss, lsof, nor netstat is available" >&2
     return 1
+  fi
+  if [ $# -eq 0 ]; then
+    printf '%s\n' "$raw"
+  else
+    local q
+    q="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
+    printf '%s\n' "$raw" | awk -v q="$q" 'NR == 1 || index(tolower($0), q) > 0'
   fi
 }
 
@@ -162,7 +189,26 @@ ports() {
 gst() { git status -sb "$@"; }
 gd() { git diff "$@"; }
 gds() { git diff --staged "$@"; }
-glog() { git log --oneline --graph --decorate -n 20 "$@"; }
+glog() {
+  local n=20
+  case "${1:-}" in
+    -[1-9]|-[1-9][0-9]*)
+      n="${1#-}"
+      shift
+      ;;
+    [1-9]|[1-9][0-9]*)
+      n="$1"
+      shift
+      ;;
+    -n)
+      if [ $# -ge 2 ]; then
+        n="$2"
+        shift 2
+      fi
+      ;;
+  esac
+  git log --oneline --graph --decorate -n "$n" "$@"
+}
 lg() {
   if ! command -v lazygit >/dev/null 2>&1; then
     echo "lazygit is not installed. Run 'termkit update --full' or install lazygit." >&2
@@ -194,18 +240,18 @@ TermKit v2.0 — 轻量跨平台终端提效工具箱（系统原语 ls/cat/cd/r
     y  [路径]          交互式文件管理器（支持看图）  (yazi，按 q 退出并切目录)
 
   导航与搜索
-    .. / ...           返回上 1 级 / 上 2 级目录
+    .. [N] / ...       向上跳 1 或 N 级 / 上 2 级    (如 .. 3)
     z / zi             智能目录跳转 / 交互选择目录   (zoxide)
     Ctrl+R / Ctrl+T    模糊搜索历史命令 / 模糊选文件 (fzf)
     mkcd <目录>        创建目录并立即进入
-    ff <关键词>        按文件名快速递归查找          (rg -> find)
-    ports              查看本机监听 TCP 端口         (lsof / ss / netstat)
+    ff <词> [目录]     按文件名递归查找              (rg -> find)
+    ports [过滤词]     查监听 TCP 端口（如 ports 3000）(lsof / ss / netstat)
     btm / jq           系统性能监控 TUI / JSON 处理  (bottom / jq)
 
   Git（只读查询 + TUI）
     gst                git status -sb
     gd / gds           git diff / --staged（装 delta 后自动高亮）
-    glog               紧凑 20 条提交图
+    glog [-N]          紧凑提交图（默认 20 条，如 glog -5）
     lg                 交互式 Git TUI                (lazygit)
 
 卸载与一键还原:
@@ -245,18 +291,18 @@ Shortcuts:
     y  [path]          Interactive file & image manager  (yazi, cd on quit)
 
   Navigation & Search
-    .. / ...           Up 1 / 2 directories
+    .. [N] / ...       Up 1 or N dirs / up 2 dirs    (e.g. .. 3)
     z / zi             Smart directory jump / interactive picker (zoxide)
     Ctrl+R / Ctrl+T    Fuzzy command history / file finder       (fzf)
     mkcd <dir>         Create directory and cd into it
-    ff <pattern>       Fast filename search (rg -> find)
-    ports              List listening TCP ports (lsof / ss / netstat)
+    ff <pat> [dir]     Fast filename search (rg -> find)
+    ports [filter]     List listening TCP ports (e.g. ports 3000)
     btm / jq           System monitor TUI / JSON processor (bottom / jq)
 
   Git (read-only + TUI)
     gst                git status -sb
     gd / gds           git diff / --staged (auto-highlighted by delta)
-    glog               Compact 20-commit graph log
+    glog [-N]          Compact graph log (default 20, e.g. glog -5)
     lg                 Interactive Git TUI (lazygit)
 
 Uninstall / Restore:

@@ -100,14 +100,14 @@ irm https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install-windows.ps1
 | | `lt [-N] [路径]` | 目录树（默认 2 层，支持 `lt -3` / `lt 3` 指定深度） | `eza` → `tree -L` → `find` |
 | | `bcat <文件>` | 语法高亮查看（无行号边框，方便 SSH 拖选复制；`-n` 显行号） | `bat` / `batcat` → `cat` / `Get-Content` |
 | | `y [路径]` | 交互式文件管理 + 终端看图（按 `q` 退出并自动 `cd` 到当前目录，`Q` 不切换） | `yazi`（仅调用时启动，0 开壳开销） |
-| **导航** | `..` / `...` | 返回上 1 级 / 上 2 级目录 | 原生 `cd` |
+| **导航** | `.. [N]` / `...` | 向上跳 1 或 N 级（如 `.. 3`） / 上 2 级 | 原生 `cd` |
 | | `z <词>` / `zi` | 智能目录跳转 / `fzf` 交互选目录 | `zoxide` 未装时静默跳过 |
 | | `Ctrl+R` / `Ctrl+T` | 模糊搜历史命令 / 模糊选文件 | `fzf` 未装时回退原生搜索 |
 | **实用** | `mkcd <目录>` | 建目录并立即进入 | 全平台原生 |
-| | `ff <词>` | 按文件名快速递归搜索 | `rg` → `find` / `Get-ChildItem` |
-| | `ports` | 查看本机监听 TCP 端口 | macOS `lsof` / Linux `ss` / Win `Get-NetTCPConnection` |
+| | `ff <词> [目录]` | 按文件名快速递归搜索（支持指定目录） | `rg` → `find` / `Get-ChildItem` |
+| | `ports [过滤词]` | 查看监听 TCP 端口（如 `ports 3000` / `ports node`） | macOS `lsof` / Linux `ss` / Win `Get-NetTCPConnection` |
 | | `btm` / `jq` | 交互式系统监控 TUI / JSON 格式化过滤 | `bottom` / `jq`（按需启动，0 开壳开销） |
-| **Git** | `gst` / `gd` / `gds` / `glog` | `status -sb` / `diff` / `--staged`（装 `delta` 自动高亮） / 20 条提交图 | 原生 `git` |
+| **Git** | `gst` / `gd` / `gds` / `glog [-N]` | `status -sb` / `diff` / `--staged`（`delta` 高亮） / 紧凑提交图（如 `glog -5`） | 原生 `git` |
 | | `lg` | 交互式 Git TUI（暂存块/分支/冲突/历史） | `lazygit`（按需启动，0 开壳开销） |
 | **帮助与管理** | `termkit --help [-cn]` / `status` / `mode` / `update` / `refresh` | 中英文速查 / 状态 / 切模式 / 手动更新 / 清缓存 | 全平台内置 |
 
@@ -225,14 +225,14 @@ Full install is enabled by default; pass a tier or opt-out flag on constrained/o
 | | `lt [-N] [path]` | Directory tree (default 2 levels; supports `lt -3` / `lt 3`) | `eza` → `tree -L` → `find` |
 | | `bcat <file>` | Syntax-highlighted copy-safe view (add `-n` for line numbers) | `bat` / `batcat` → `cat` / `Get-Content` |
 | | `y [path]` | Interactive file manager & terminal image preview (`q` quits & `cd`s, `Q` stays) | `yazi` (0 ms shell startup cost) |
-| **Navigate** | `..` / `...` | Go up 1 / 2 directories | Native `cd` |
+| **Navigate** | `.. [N]` / `...` | Go up 1 or N dirs (e.g. `.. 3`) / up 2 dirs | Native `cd` |
 | | `z <query>` / `zi` | Smart frecency jump / interactive `fzf` picker | Silently skipped if `zoxide` absent |
 | | `Ctrl+R` / `Ctrl+T` | Fuzzy history / fuzzy file picker | Native shell search if `fzf` absent |
 | **Utility** | `mkcd <dir>` | Create directory and enter it | Native everywhere |
-| | `ff <pattern>` | Fast recursive filename search | `rg` → `find` / `Get-ChildItem` |
-| | `ports` | List listening TCP ports | macOS `lsof` / Linux `ss` / Win `Get-NetTCPConnection` |
+| | `ff <pattern> [dir]` | Fast recursive filename search (optional target dir) | `rg` → `find` / `Get-ChildItem` |
+| | `ports [filter]` | List listening TCP ports (e.g. `ports 3000` / `ports node`) | macOS `lsof` / Linux `ss` / Win `Get-NetTCPConnection` |
 | | `btm` / `jq` | Interactive system monitor TUI / JSON processor | `bottom` / `jq` (0 ms shell startup cost) |
-| **Git** | `gst` / `gd` / `gds` / `glog` | `status -sb` / `diff` / `--staged` (auto-highlighted by `delta`) / 20-commit log | Native `git` |
+| **Git** | `gst` / `gd` / `gds` / `glog [-N]` | `status -sb` / `diff` / `--staged` (`delta` highlighted) / graph log (`glog -5`) | Native `git` |
 | | `lg` | Interactive Git TUI (stage hunks, branches, conflicts, log) | `lazygit` (0 ms shell startup cost) |
 | **CLI** | `termkit --help [-cn]` / `status` / `mode` / `update` / `refresh` | Cheat sheet / status / mode / manual update / clear cache | Built-in everywhere |
 

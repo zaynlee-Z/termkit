@@ -94,8 +94,17 @@ function y {
     }
 }
 
-# --- Navigation (.., ...) ---
-function .. { Set-Location .. }
+# --- Navigation (.. [N], ...) ---
+function .. {
+    $n = 1
+    if ($args.Count -gt 0) {
+        $raw = [string]$args[0]
+        if ($raw -match '^-?([1-9][0-9]*)$') { $n = [int]$Matches[1] }
+        else { Write-Error "Usage: .. [levels]"; return }
+    }
+    $target = (@("..") * $n) -join "\"
+    Set-Location $target
+}
 function ... { Set-Location ..\.. }
 
 # --- Quick Utilities (mkcd, ff, ports) ---
@@ -106,28 +115,42 @@ function mkcd {
 }
 
 function ff {
-    param([Parameter(Mandatory = $true)][string]$Pattern)
+    param(
+        [Parameter(Mandatory = $true)][string]$Pattern,
+        [string]$Path = "."
+    )
     if (Get-Command rg.exe -ErrorAction SilentlyContinue) {
-        & rg.exe --files --hidden -g '!.git' | & rg.exe -i -- $Pattern
+        & rg.exe --files --hidden -g '!.git' -- $Path | & rg.exe -i -- $Pattern
     }
     else {
-        Get-ChildItem -Recurse -Force -Filter "*$Pattern*" -ErrorAction SilentlyContinue |
+        Get-ChildItem -LiteralPath $Path -Recurse -Force -Filter "*$Pattern*" -ErrorAction SilentlyContinue |
             Where-Object { $_.FullName -notmatch '[\\/]\.git([\\/]|$)' } |
             ForEach-Object { $_.FullName }
     }
 }
 
 function ports {
+    param([string]$Filter)
     if (Get-Command Get-NetTCPConnection -ErrorAction SilentlyContinue) {
-        Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
+        $rows = Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
             Sort-Object LocalPort |
             Select-Object LocalAddress, LocalPort, OwningProcess, @{
                 Name       = 'Process'
                 Expression = { (Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).ProcessName }
-            } | Format-Table -AutoSize
+            }
+        if ($Filter) {
+            $rows = $rows | Where-Object {
+                ([string]$_.LocalPort -like "*$Filter*") -or
+                ([string]$_.Process -like "*$Filter*") -or
+                ([string]$_.LocalAddress -like "*$Filter*")
+            }
+        }
+        $rows | Format-Table -AutoSize
     }
     else {
-        & netstat.exe -ano | Select-String "LISTENING"
+        $lines = & netstat.exe -ano | Select-String "LISTENING"
+        if ($Filter) { $lines = $lines | Select-String -SimpleMatch $Filter }
+        $lines
     }
 }
 
@@ -135,7 +158,22 @@ function ports {
 function gst { & git status -sb @args }
 function gd { & git diff @args }
 function gds { & git diff --staged @args }
-function glog { & git log --oneline --graph --decorate -n 20 @args }
+function glog {
+    $n = 20
+    $rest = @($args)
+    if ($rest.Count -gt 0) {
+        $first = [string]$rest[0]
+        if ($first -match '^-?([1-9][0-9]*)$') {
+            $n = [int]$Matches[1]
+            $rest = if ($rest.Count -gt 1) { @($rest[1..($rest.Count - 1)]) } else { @() }
+        }
+        elseif ($first -eq '-n' -and $rest.Count -ge 2 -and ([string]$rest[1]) -match '^([1-9][0-9]*)$') {
+            $n = [int]$Matches[1]
+            $rest = if ($rest.Count -gt 2) { @($rest[2..($rest.Count - 1)]) } else { @() }
+        }
+    }
+    & git log --oneline --graph --decorate -n $n @rest
+}
 function lg {
     if (-not (Get-Command lazygit.exe -ErrorAction SilentlyContinue)) {
         Write-Warning "lazygit is not installed. Run 'termkit update -Full' or install lazygit."
@@ -167,18 +205,18 @@ TermKit v2.0 - 轻量跨平台终端提效工具箱（系统原语 ls/cat/cd/rm/
     y  [路径]          交互式文件管理器（支持看图）  (yazi，按 q 退出并切目录)
 
   导航与搜索
-    .. / ...           返回上 1 级 / 上 2 级目录
+    .. [N] / ...       向上跳 1 或 N 级 / 上 2 级    (如 .. 3)
     z / zi             智能目录跳转 / 交互选择目录   (zoxide)
     Ctrl+R             模糊搜索历史命令              (fzf)
     mkcd <目录>        创建目录并立即进入
-    ff <关键词>        按文件名快速递归查找          (rg -> Get-ChildItem -Recurse)
-    ports              查看本机监听 TCP 端口         (Get-NetTCPConnection / netstat)
+    ff <词> [目录]     按文件名递归查找              (rg -> Get-ChildItem -Recurse)
+    ports [过滤词]     查监听 TCP 端口（如 ports 3000）(Get-NetTCPConnection / netstat)
     btm / jq           系统性能监控 TUI / JSON 处理  (bottom / jq)
 
   Git（只读查询 + TUI）
     gst                git status -sb
     gd / gds           git diff / --staged（装 delta 后自动高亮）
-    glog               紧凑 20 条提交图
+    glog [-N]          紧凑提交图（默认 20 条，如 glog -5）
     lg                 交互式 Git TUI                (lazygit)
 
 卸载与一键还原:
@@ -221,18 +259,18 @@ Shortcuts:
     y  [path]          Interactive file & image manager  (yazi, cd on quit)
 
   Navigation & Search
-    .. / ...           Up 1 / 2 directories
+    .. [N] / ...       Up 1 or N dirs / up 2 dirs    (e.g. .. 3)
     z / zi             Smart directory jump / interactive picker (zoxide)
     Ctrl+R             Fuzzy command history search              (fzf)
     mkcd <dir>         Create directory and cd into it
-    ff <pattern>       Fast filename search (rg -> Get-ChildItem -Recurse)
-    ports              List listening TCP ports (Get-NetTCPConnection / netstat)
+    ff <pat> [dir]     Fast filename search (rg -> Get-ChildItem -Recurse)
+    ports [filter]     List listening TCP ports (e.g. ports 3000)
     btm / jq           System monitor TUI / JSON processor (bottom / jq)
 
   Git (read-only + TUI)
     gst                git status -sb
     gd / gds           git diff / --staged (auto-highlighted by delta)
-    glog               Compact 20-commit graph log
+    glog [-N]          Compact graph log (default 20, e.g. glog -5)
     lg                 Interactive Git TUI (lazygit)
 
 Uninstall / Restore:
