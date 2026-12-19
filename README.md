@@ -11,8 +11,8 @@
 
 ## 风格与预设
 
-- **默认配置（`starship.toml`）**：标准 ANSI 16 色（自动适配浅/深色主题）、无方括号、两行布局、第二行 `>` / `<`（支持 Vim 模式）、模块间双空格、仅 SSH 时显示 `@hostname`；包含 12 个 Nerd Font 图标（Termius 及常见 Nerd Font 终端开箱即用）。
-- **纯 ASCII 无图标预设（`starship.plain.toml`）**：零图标、零特殊字体依赖，任何系统的默认字体（含全新 macOS / Ubuntu / Debian / 老旧终端）均无方框乱码。安装时加 `--plain`（Unix）或 `-Plain`（Windows）即可切换。
+- **默认配置（`starship.toml`）**：标准 ANSI 16 色（自动适配浅/深色主题）、无方括号、两行布局、第二行 `>` / `<`（支持 Vim 模式）、模块间双空格、仅 SSH 时显示 `@hostname`；包含 12 个 Nerd Font 图标（Termius / Ghostty 及常见 Nerd Font 终端开箱即用）。
+- **纯 ASCII 无图标预设（`starship.plain.toml`）**：零图标、零特殊字体依赖，任何系统的默认字体均无方框乱码。安装默认版时会自动附带该文件，并在检测到 **macOS 默认终端（`Apple_Terminal`）** 或 **Linux 纯文本控制台（`TERM=linux`）** 时自动切换为纯 ASCII，Ghostty 等现代终端仍保留完整图标；也可通过 `--plain` / `-Plain` 强制全终端纯 ASCII。
 
 ---
 

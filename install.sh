@@ -262,7 +262,7 @@ run_check_preview() {
   echo ""
   echo "=== Existing Shell Prompt Hooks ==="
   local f hits found_any=0
-  for f in "$zdot/.zshrc" "$zdot/.zprofile" "$HOME/.bashrc" "$HOME/.bash_profile" "$CONFIG_HOME/fish/config.fish"; do
+  for f in "$zdot/.zshrc" "$zdot/.zprofile" "$zdot/.zshenv" "$zdot/.zlogin" "/etc/zshrc" "$HOME/.bashrc" "$HOME/.bash_profile" "$CONFIG_HOME/fish/config.fish"; do
     if [[ -f "$f" ]]; then
       hits="$(grep -En 'starship|oh-my-zsh|ZSH_THEME|powerlevel10k|p10k|PS1=|PROMPT=' "$f" 2>/dev/null | head -n 8 || true)"
       if [[ -n "$hits" ]]; then
@@ -273,7 +273,7 @@ run_check_preview() {
     fi
   done
   if [[ "$found_any" -eq 0 ]]; then
-    echo "(No existing prompt hooks detected in rc files)"
+    echo "(No direct prompt hooks found in standard rc files; may be loaded via sourced files or a plugin manager)"
   fi
 
   echo ""
@@ -288,10 +288,10 @@ run_check_preview() {
     cfg_plain="$(resolve_config_file "starship.plain.toml")"
     echo ""
     echo "=== Live Preview: default (starship.toml) ==="
-    STARSHIP_CONFIG="$cfg_nf" starship prompt --status=0 --cmd-duration=2500 || true
+    env -u STARSHIP_SHELL STARSHIP_CONFIG="$cfg_nf" starship prompt --status=0 --cmd-duration=2500 || true
     echo ""
     echo "=== Live Preview: --plain (starship.plain.toml) ==="
-    STARSHIP_CONFIG="$cfg_plain" starship prompt --status=0 --cmd-duration=2500 || true
+    env -u STARSHIP_SHELL STARSHIP_CONFIG="$cfg_plain" starship prompt --status=0 --cmd-duration=2500 || true
     echo ""
   else
     echo ""
@@ -317,6 +317,17 @@ if [[ ! -f "$TARGET_CONFIG" ]] || [[ ! "$SOURCE_CONFIG" -ef "$TARGET_CONFIG" ]];
   backup_file "$TARGET_CONFIG"
   cp -f "$SOURCE_CONFIG" "$TARGET_CONFIG"
   chmod 644 "$TARGET_CONFIG"
+fi
+
+# Also deploy starship.plain.toml alongside starship.toml so non-Nerd-Font terminals
+# (e.g., macOS Apple_Terminal or Linux TTY) can automatically fall back to pure ASCII.
+PLAIN_TARGET="$CONFIG_HOME/starship.plain.toml"
+if [[ "$PLAIN_MODE" -eq 0 ]]; then
+  SOURCE_PLAIN="$(resolve_config_file "starship.plain.toml")"
+  if [[ ! -f "$PLAIN_TARGET" ]] || [[ ! "$SOURCE_PLAIN" -ef "$PLAIN_TARGET" ]]; then
+    cp -f "$SOURCE_PLAIN" "$PLAIN_TARGET"
+    chmod 644 "$PLAIN_TARGET"
+  fi
 fi
 
 # 2. Install Starship binary (no root required)
@@ -375,6 +386,11 @@ case $- in
       if [ -d "$HOME/.local/bin" ] && [ "${PATH#*"$HOME/.local/bin"}" = "$PATH" ]; then
         export PATH="$HOME/.local/bin:$PATH"
       fi
+      if [ -z "${STARSHIP_CONFIG:-}" ] && { [ "${TERM_PROGRAM:-}" = "Apple_Terminal" ] || [ "${TERM:-}" = "linux" ]; }; then
+        if [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/starship.plain.toml" ]; then
+          export STARSHIP_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/starship.plain.toml"
+        fi
+      fi
       if command -v starship >/dev/null 2>&1; then
         eval "$(starship init bash)"
       fi
@@ -409,6 +425,11 @@ if [[ -o interactive ]] && [[ "${TERM:-}" != "dumb" ]]; then
   if [[ -d "/opt/homebrew/bin" ]] && [[ ":$PATH:" != *":/opt/homebrew/bin:"* ]]; then
     export PATH="/opt/homebrew/bin:$PATH"
   fi
+  if [[ -z "${STARSHIP_CONFIG:-}" ]] && [[ "${TERM_PROGRAM:-}" == "Apple_Terminal" || "${TERM:-}" == "linux" ]]; then
+    if [[ -f "${XDG_CONFIG_HOME:-$HOME/.config}/starship.plain.toml" ]]; then
+      export STARSHIP_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/starship.plain.toml"
+    fi
+  fi
   if command -v starship >/dev/null 2>&1; then
     eval "$(starship init zsh)"
   fi
@@ -427,6 +448,15 @@ if test -d "$HOME/.local/bin"
         fish_add_path -g "$HOME/.local/bin"
     else if not contains "$HOME/.local/bin" $PATH
         set -gx PATH "$HOME/.local/bin" $PATH
+    end
+end
+if test -z "$STARSHIP_CONFIG"; and begin; test "$TERM_PROGRAM" = "Apple_Terminal"; or test "$TERM" = "linux"; end
+    set -l _tk_cfg_home "$HOME/.config"
+    if set -q XDG_CONFIG_HOME; and test -n "$XDG_CONFIG_HOME"
+        set _tk_cfg_home "$XDG_CONFIG_HOME"
+    end
+    if test -f "$_tk_cfg_home/starship.plain.toml"
+        set -gx STARSHIP_CONFIG "$_tk_cfg_home/starship.plain.toml"
     end
 end
 if status is-interactive; and test "$TERM" != "dumb"; and type -q starship
