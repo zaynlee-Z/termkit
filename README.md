@@ -91,7 +91,7 @@ irm https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install-windows.ps1
 | | `ff <词>` | 按文件名快速递归搜索 | `rg` → `find` / `Get-ChildItem` |
 | | `ports` | 查看本机监听 TCP 端口 | macOS `lsof` / Linux `ss` / Win `Get-NetTCPConnection` |
 | **Git 只读** | `gst` / `gd` / `gds` / `glog` | `status -sb` / `diff` / `diff --staged` / 20 条紧凑提交图 | 原生 `git` |
-| **帮助与管理** | `termkit --help` / `status` / `refresh` | 查看速查表 / 工具与模式状态 / 清理 init 缓存 | 全平台内置 |
+| **帮助与管理** | `termkit --help` / `status` / `mode` / `refresh` | 速查表 / 工具状态 / 当前窗口切模式（`auto\|plain\|nf2\|nf3`） / 清缓存 | 全平台内置 |
 
 ### 一键卸载与还原
 
@@ -198,7 +198,7 @@ Full install is enabled by default; pass a tier or opt-out flag on constrained/o
 | | `ff <pattern>` | Fast recursive filename search | `rg` → `find` / `Get-ChildItem` |
 | | `ports` | List listening TCP ports | macOS `lsof` / Linux `ss` / Win `Get-NetTCPConnection` |
 | **Git (RO)** | `gst` / `gd` / `gds` / `glog` | `status -sb` / `diff` / `diff --staged` / 20-commit graph log | Native `git` |
-| **CLI** | `termkit --help` / `status` / `refresh` | Show cheat sheet / active mode & tools / clear init cache | Built-in everywhere |
+| **CLI** | `termkit --help` / `status` / `mode` / `refresh` | Cheat sheet / status / switch window mode (`auto\|plain\|nf2\|nf3`) / clear cache | Built-in everywhere |
 
 ### One-Click Uninstall & Restore
 

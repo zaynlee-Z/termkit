@@ -142,8 +142,12 @@ function glog --wraps="git log" --description "Compact 20-commit graph log"
     git log --oneline --graph --decorate -n 20 $argv
 end
 
-# --- Standard TermKit CLI (termkit --help | status | refresh | --version) ---
-function termkit --description "TermKit CLI help, status, and cache management"
+# --- Standard TermKit CLI (termkit --help | status | mode | refresh | --version) ---
+function termkit --description "TermKit CLI help, status, mode switching, and cache management"
+    set -l cfg_home "$HOME/.config"
+    if set -q XDG_CONFIG_HOME; and test -n "$XDG_CONFIG_HOME"
+        set cfg_home "$XDG_CONFIG_HOME"
+    end
     set -l cmd "help"
     if test (count $argv) -gt 0
         set cmd $argv[1]
@@ -153,10 +157,11 @@ function termkit --description "TermKit CLI help, status, and cache management"
             echo "TermKit v2.0 — Cross-platform terminal toolkit (ls/cat/cd/rm/grep/find are untouched)"
             echo ""
             echo "Usage:"
-            echo "  termkit --help       Show this quick reference"
-            echo "  termkit status       Show terminal mode, active Starship config & tool status"
-            echo "  termkit refresh      Clear cached shell init scripts (rebuilds on next shell open)"
-            echo "  termkit --version    Show TermKit version"
+            echo "  termkit --help                    Show this quick reference"
+            echo "  termkit status                    Show terminal mode, active config & tool status"
+            echo "  termkit mode <auto|plain|nf2|nf3> Switch icon mode for current terminal window"
+            echo "  termkit refresh                   Clear cached shell init scripts"
+            echo "  termkit --version                 Show TermKit version"
             echo ""
             echo "Shortcuts:"
             echo "  View & List"
@@ -184,17 +189,15 @@ function termkit --description "TermKit CLI help, status, and cache management"
         case -v --version version
             echo "termkit 2.0.0"
         case status
-            set -l cfg_home "$HOME/.config"
-            if set -q XDG_CONFIG_HOME; and test -n "$XDG_CONFIG_HOME"
-                set cfg_home "$XDG_CONFIG_HOME"
-            end
             set -l active_cfg "$cfg_home/starship.toml"
             if set -q STARSHIP_CONFIG; and test -n "$STARSHIP_CONFIG"
                 set active_cfg "$STARSHIP_CONFIG"
             end
-            set -l mode "icons"
+            set -l mode "nf3 (native)"
             if test (_termkit_eza_icon_flag) = "--icons=never"
                 set mode "plain-ascii"
+            else if test "$EZA_CONFIG_DIR" = "$cfg_home/termkit/eza"
+                set mode "nf2 (universal)"
             end
             echo "TermKit Status"
             echo "  Terminal : $TERM_PROGRAM (TERM=$TERM)"
@@ -211,6 +214,64 @@ function termkit --description "TermKit CLI help, status, and cache management"
                 end
             end
             echo "  Tools    :$line"
+        case mode
+            set -l target ""
+            if test (count $argv) -gt 1
+                set target $argv[2]
+            end
+            switch $target
+                case ""
+                    echo "Usage: termkit mode <auto|plain|nf2|nf3>"
+                    echo "  auto   Default auto-routing (Ghostty/WezTerm->nf3, Apple_Terminal/linux->plain, others->nf2)"
+                    echo "  plain  Pure ASCII (no icons) for current window"
+                    echo "  nf2    Universal Nerd Font v2/v3 BMP icons for current window"
+                    echo "  nf3    Native eza Nerd Font v3 icons for current window"
+                case auto
+                    set -e TERMKIT_PLAIN STARSHIP_CONFIG EZA_CONFIG_DIR
+                    if test "$TERM_PROGRAM" = "Apple_Terminal"; or test "$TERM" = "linux"
+                        set -e EZA_ICONS_AUTO
+                        if test -f "$cfg_home/starship.plain.toml"
+                            set -gx STARSHIP_CONFIG "$cfg_home/starship.plain.toml"
+                        end
+                        echo "TermKit mode -> auto (plain-ascii)"
+                    else if test "$TERM_PROGRAM" = "ghostty"; or test "$TERM_PROGRAM" = "WezTerm"
+                        echo "TermKit mode -> auto (nf3 native for $TERM_PROGRAM)"
+                    else
+                        if not test -f "$cfg_home/eza/theme.yml"; and test -f "$cfg_home/termkit/eza/theme.yml"
+                            set -gx EZA_CONFIG_DIR "$cfg_home/termkit/eza"
+                        end
+                        echo "TermKit mode -> auto (nf2 universal)"
+                    end
+                case plain ascii
+                    set -gx TERMKIT_PLAIN 1
+                    set -e EZA_ICONS_AUTO
+                    if test -f "$cfg_home/starship.plain.toml"
+                        set -gx STARSHIP_CONFIG "$cfg_home/starship.plain.toml"
+                    end
+                    echo "TermKit mode -> plain-ascii (current window)"
+                case nf2 v2
+                    set -e TERMKIT_PLAIN
+                    set -gx STARSHIP_CONFIG "$cfg_home/starship.toml"
+                    if test -f "$cfg_home/termkit/eza/theme.yml"
+                        set -gx EZA_CONFIG_DIR "$cfg_home/termkit/eza"
+                    end
+                    echo "TermKit mode -> nf2 universal (current window)"
+                    echo "  Sample(v2):  shell   key   docker   dir"
+                    if test "$TERM_PROGRAM" = "Apple_Terminal"; or test "$TERM" = "linux"
+                        echo "  Note: Current terminal usually lacks Nerd Font. If icons look broken, run 'termkit mode auto'."
+                    end
+                case nf3 v3
+                    set -e TERMKIT_PLAIN EZA_CONFIG_DIR
+                    set -gx STARSHIP_CONFIG "$cfg_home/starship.toml"
+                    echo "TermKit mode -> nf3 native (current window)"
+                    echo "  Sample(v3): 󱆃 bash  󰉌 contacts  󰡯 file"
+                    if test "$TERM_PROGRAM" != "ghostty"; and test "$TERM_PROGRAM" != "WezTerm"
+                        echo "  Note: If icons above show as diamonds/boxes, run 'termkit mode nf2' or 'termkit mode auto'."
+                    end
+                case '*'
+                    echo "termkit mode: unknown mode '$target' (expected: auto|plain|nf2|nf3)" >&2
+                    return 1
+            end
         case refresh
             set -l cache_home "$HOME/.cache"
             if set -q XDG_CACHE_HOME; and test -n "$XDG_CACHE_HOME"

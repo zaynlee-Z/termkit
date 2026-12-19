@@ -131,18 +131,20 @@ gd() { git diff "$@"; }
 gds() { git diff --staged "$@"; }
 glog() { git log --oneline --graph --decorate -n 20 "$@"; }
 
-# --- Standard TermKit CLI (termkit --help | status | refresh | --version) ---
+# --- Standard TermKit CLI (termkit --help | status | mode | refresh | --version) ---
 termkit() {
+  local cfg_home="${XDG_CONFIG_HOME:-$HOME/.config}"
   case "${1:-help}" in
     ""|-h|--help|help)
       cat <<'EOF'
 TermKit v2.0 — Cross-platform terminal toolkit (ls/cat/cd/rm/grep/find are untouched)
 
 Usage:
-  termkit --help       Show this quick reference
-  termkit status       Show terminal mode, active Starship config & tool status
-  termkit refresh      Clear cached shell init scripts (rebuilds on next shell open)
-  termkit --version    Show TermKit version
+  termkit --help                   Show this quick reference
+  termkit status                   Show terminal mode, active config & tool status
+  termkit mode <auto|plain|nf2|nf3> Switch icon mode for current terminal window
+  termkit refresh                  Clear cached shell init scripts
+  termkit --version                Show TermKit version
 
 Shortcuts:
   View & List
@@ -173,10 +175,13 @@ EOF
       echo "termkit 2.0.0"
       ;;
     status)
-      local cfg_home="${XDG_CONFIG_HOME:-$HOME/.config}"
       local active_cfg="${STARSHIP_CONFIG:-$cfg_home/starship.toml}"
-      local mode="icons"
-      _termkit_is_plain && mode="plain-ascii"
+      local mode="nf3 (native)"
+      if _termkit_is_plain; then
+        mode="plain-ascii"
+      elif [ "${EZA_CONFIG_DIR:-}" = "$cfg_home/termkit/eza" ]; then
+        mode="nf2 (universal)"
+      fi
       echo "TermKit Status"
       echo "  Terminal : ${TERM_PROGRAM:-unset} (TERM=${TERM:-unset})"
       echo "  Mode     : $mode"
@@ -192,6 +197,61 @@ EOF
         fi
       done
       echo "  Tools    :${line}"
+      ;;
+    mode)
+      case "${2:-}" in
+        "")
+          echo "Usage: termkit mode <auto|plain|nf2|nf3>"
+          echo "  auto   Default auto-routing (Ghostty/WezTerm->nf3, Apple_Terminal/linux->plain, others->nf2)"
+          echo "  plain  Pure ASCII (no icons) for current window"
+          echo "  nf2    Universal Nerd Font v2/v3 BMP icons for current window"
+          echo "  nf3    Native eza Nerd Font v3 icons for current window"
+          ;;
+        auto)
+          unset TERMKIT_PLAIN STARSHIP_CONFIG EZA_CONFIG_DIR
+          if [ "${TERM_PROGRAM:-}" = "Apple_Terminal" ] || [ "${TERM:-}" = "linux" ]; then
+            unset EZA_ICONS_AUTO
+            [ -f "$cfg_home/starship.plain.toml" ] && export STARSHIP_CONFIG="$cfg_home/starship.plain.toml"
+            echo "TermKit mode -> auto (plain-ascii for ${TERM_PROGRAM:-$TERM})"
+          elif [ "${TERM_PROGRAM:-}" = "ghostty" ] || [ "${TERM_PROGRAM:-}" = "WezTerm" ]; then
+            echo "TermKit mode -> auto (nf3 native for $TERM_PROGRAM)"
+          else
+            if [ ! -f "$cfg_home/eza/theme.yml" ] && [ -f "$cfg_home/termkit/eza/theme.yml" ]; then
+              export EZA_CONFIG_DIR="$cfg_home/termkit/eza"
+            fi
+            echo "TermKit mode -> auto (nf2 universal)"
+          fi
+          ;;
+        plain|ascii)
+          export TERMKIT_PLAIN=1
+          unset EZA_ICONS_AUTO
+          [ -f "$cfg_home/starship.plain.toml" ] && export STARSHIP_CONFIG="$cfg_home/starship.plain.toml"
+          echo "TermKit mode -> plain-ascii (current window)"
+          ;;
+        nf2|v2)
+          unset TERMKIT_PLAIN
+          export STARSHIP_CONFIG="$cfg_home/starship.toml"
+          [ -f "$cfg_home/termkit/eza/theme.yml" ] && export EZA_CONFIG_DIR="$cfg_home/termkit/eza"
+          echo "TermKit mode -> nf2 universal (current window)"
+          printf '  Sample(v2): \356\236\225 shell  \357\202\204 key  \357\214\210 docker  \357\201\273 dir\n'
+          if [ "${TERM_PROGRAM:-}" = "Apple_Terminal" ] || [ "${TERM:-}" = "linux" ]; then
+            echo "  Note: ${TERM_PROGRAM:-$TERM} usually lacks Nerd Font. If icons look broken, run 'termkit mode auto'."
+          fi
+          ;;
+        nf3|v3)
+          unset TERMKIT_PLAIN EZA_CONFIG_DIR
+          export STARSHIP_CONFIG="$cfg_home/starship.toml"
+          echo "TermKit mode -> nf3 native (current window)"
+          printf '  Sample(v3): \363\261\206\203 bash  \363\260\211\214 contacts  \363\260\241\257 file\n'
+          if [ "${TERM_PROGRAM:-}" != "ghostty" ] && [ "${TERM_PROGRAM:-}" != "WezTerm" ]; then
+            echo "  Note: If icons above show as diamonds/boxes, run 'termkit mode nf2' or 'termkit mode auto'."
+          fi
+          ;;
+        *)
+          echo "termkit mode: unknown mode '$2' (expected: auto|plain|nf2|nf3)" >&2
+          return 1
+          ;;
+      esac
       ;;
     refresh)
       local cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/termkit"

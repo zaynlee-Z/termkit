@@ -97,8 +97,10 @@ function gd { & git diff @args }
 function gds { & git diff --staged @args }
 function glog { & git log --oneline --graph --decorate -n 20 @args }
 
-# --- Standard TermKit CLI (termkit --help | status | refresh | --version) ---
+# --- Standard TermKit CLI (termkit --help | status | mode | refresh | --version) ---
 function termkit {
+    $cfgHome = Join-Path $HOME ".config"
+    $tkEzaDir = Join-Path $cfgHome "termkit\eza"
     $cmd = if ($args.Count -gt 0) { [string]$args[0] } else { "help" }
     switch ($cmd) {
         { $_ -in @("", "-h", "--help", "help") } {
@@ -106,10 +108,11 @@ function termkit {
 TermKit v2.0 - Cross-platform terminal toolkit (ls/cat/cd/rm/gc/gp/gl are untouched)
 
 Usage:
-  termkit --help       Show this quick reference
-  termkit status       Show active Starship config & tool status
-  termkit refresh      Clear cached shell init scripts (rebuilds on next shell open)
-  termkit --version    Show TermKit version
+  termkit --help                    Show this quick reference
+  termkit status                    Show active config & tool status
+  termkit mode <auto|plain|nf2|nf3> Switch icon mode for current terminal window
+  termkit refresh                   Clear cached shell init scripts
+  termkit --version                 Show TermKit version
 
 Shortcuts:
   View & List
@@ -140,8 +143,8 @@ Uninstall / Restore:
             Write-Output "termkit 2.0.0"
         }
         "status" {
-            $activeCfg = if ($env:STARSHIP_CONFIG) { $env:STARSHIP_CONFIG } else { Join-Path $HOME ".config\starship.toml" }
-            $mode = if ($env:TERMKIT_PLAIN -eq "1") { "plain-ascii" } else { "icons" }
+            $activeCfg = if ($env:STARSHIP_CONFIG) { $env:STARSHIP_CONFIG } else { Join-Path $cfgHome "starship.toml" }
+            $mode = if ($env:TERMKIT_PLAIN -eq "1") { "plain-ascii" } elseif ($env:EZA_CONFIG_DIR -eq $tkEzaDir) { "nf2 (universal)" } else { "nf3 (native)" }
             Write-Output "TermKit Status"
             Write-Output "  Host     : $($Host.Name) (PS $($PSVersionTable.PSVersion))"
             Write-Output "  Mode     : $mode"
@@ -159,6 +162,60 @@ Uninstall / Restore:
                 $parts += "$($pair[0]):$ok"
             }
             Write-Output ("  Tools    : " + ($parts -join " "))
+        }
+        "mode" {
+            $target = if ($args.Count -gt 1) { [string]$args[1] } else { "" }
+            switch ($target) {
+                "" {
+                    Write-Output "Usage: termkit mode <auto|plain|nf2|nf3>"
+                    Write-Output "  auto   Default auto-routing (nf2 universal; nf3 on WezTerm/ghostty)"
+                    Write-Output "  plain  Pure ASCII (no icons) for current window"
+                    Write-Output "  nf2    Universal Nerd Font v2/v3 BMP icons for current window"
+                    Write-Output "  nf3    Native eza Nerd Font v3 icons for current window"
+                }
+                "auto" {
+                    Remove-Item Env:TERMKIT_PLAIN, Env:EZA_CONFIG_DIR -ErrorAction SilentlyContinue
+                    $env:STARSHIP_CONFIG = Join-Path $cfgHome "starship.toml"
+                    if ($env:TERM_PROGRAM -in @("ghostty", "WezTerm")) {
+                        Write-Output "TermKit mode -> auto (nf3 native)"
+                    }
+                    else {
+                        $userTheme = Join-Path $cfgHome "eza\theme.yml"
+                        if (-not (Test-Path -LiteralPath $userTheme) -and (Test-Path -LiteralPath (Join-Path $tkEzaDir "theme.yml"))) {
+                            $env:EZA_CONFIG_DIR = $tkEzaDir
+                        }
+                        Write-Output "TermKit mode -> auto (nf2 universal)"
+                    }
+                }
+                { $_ -in @("plain", "ascii") } {
+                    $env:TERMKIT_PLAIN = "1"
+                    Remove-Item Env:EZA_ICONS_AUTO -ErrorAction SilentlyContinue
+                    $plainCfg = Join-Path $cfgHome "starship.plain.toml"
+                    if (Test-Path -LiteralPath $plainCfg) { $env:STARSHIP_CONFIG = $plainCfg }
+                    Write-Output "TermKit mode -> plain-ascii (current window)"
+                }
+                { $_ -in @("nf2", "v2") } {
+                    Remove-Item Env:TERMKIT_PLAIN -ErrorAction SilentlyContinue
+                    $env:STARSHIP_CONFIG = Join-Path $cfgHome "starship.toml"
+                    if (Test-Path -LiteralPath (Join-Path $tkEzaDir "theme.yml")) { $env:EZA_CONFIG_DIR = $tkEzaDir }
+                    Write-Output "TermKit mode -> nf2 universal (current window)"
+                    $s2 = "  Sample(v2): $([char]0xE795) shell  $([char]0xF084) key  $([char]0xF308) docker  $([char]0xF07B) dir"
+                    Write-Output $s2
+                }
+                { $_ -in @("nf3", "v3") } {
+                    Remove-Item Env:TERMKIT_PLAIN, Env:EZA_CONFIG_DIR -ErrorAction SilentlyContinue
+                    $env:STARSHIP_CONFIG = Join-Path $cfgHome "starship.toml"
+                    Write-Output "TermKit mode -> nf3 native (current window)"
+                    $b1 = [char]::ConvertFromUtf32(0xF1183)
+                    $b2 = [char]::ConvertFromUtf32(0xF024C)
+                    $b3 = [char]::ConvertFromUtf32(0xF086F)
+                    Write-Output "  Sample(v3): $b1 bash  $b2 contacts  $b3 file"
+                    Write-Output "  Note: If icons above show as diamonds/boxes, run 'termkit mode nf2' or 'termkit mode auto'."
+                }
+                default {
+                    Write-Error "termkit mode: unknown mode '$target' (expected: auto|plain|nf2|nf3)"
+                }
+            }
         }
         "refresh" {
             $cacheDir = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA "termkit\cache" } else { Join-Path $HOME ".cache\termkit\init" }
