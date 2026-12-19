@@ -131,20 +131,64 @@ gd() { git diff "$@"; }
 gds() { git diff --staged "$@"; }
 glog() { git log --oneline --graph --decorate -n 20 "$@"; }
 
-# --- Standard TermKit CLI (termkit --help | status | mode | refresh | --version) ---
+# --- Standard TermKit CLI (termkit --help [-cn] | status | mode | refresh | --version) ---
+_termkit_help_cn() {
+  cat <<'EOF'
+TermKit v2.0 — 轻量跨平台终端提效工具箱（系统原语 ls/cat/cd/rm/grep/find 未改动）
+
+用法:
+  termkit --help [-cn]              查看速查表（加 -cn 显示中文说明）
+  termkit status                    查看当前终端、模式、生效配置及工具状态
+  termkit mode <auto|plain|nf2|nf3> 切换当前终端窗口图标模式
+  termkit refresh                   清理缓存的 Shell 初始化脚本（下次开壳自动重建）
+  termkit --version                 查看版本
+
+快捷命令:
+  查看与列表
+    l  [路径]          紧凑横向多列网格              (eza -> ls -C)
+    ll [路径]          详情列表（不含隐藏文件）      (eza -> ls -lh)
+    la [路径]          详情列表（包含隐藏文件）      (eza -> ls -lAh)
+    lt [路径]          2 层目录树（防刷屏）          (eza -> tree -> find)
+    bcat <文件>        语法高亮查看（无边框易复制）  (bat/batcat -> cat)
+
+  导航与搜索
+    .. / ...           返回上 1 级 / 上 2 级目录
+    z / zi             智能目录跳转 / 交互选择目录   (zoxide)
+    Ctrl+R / Ctrl+T    模糊搜索历史命令 / 模糊选文件 (fzf)
+    mkcd <目录>        创建目录并立即进入
+    ff <关键词>        按文件名快速递归查找          (rg -> find)
+    ports              查看本机监听 TCP 端口         (lsof / ss / netstat)
+
+  Git（仅只读查询）
+    gst                git status -sb
+    gd / gds           git diff / git diff --staged
+    glog               紧凑 20 条提交图
+
+卸载与一键还原:
+  curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install.sh | bash -s -- --uninstall
+EOF
+}
+
 termkit() {
   local cfg_home="${XDG_CONFIG_HOME:-$HOME/.config}"
   case "${1:-help}" in
+    -cn|--cn|--help-cn|help-cn)
+      _termkit_help_cn
+      ;;
     ""|-h|--help|help)
+      if [ "${2:-}" = "-cn" ] || [ "${2:-}" = "--cn" ] || [ "${2:-}" = "cn" ]; then
+        _termkit_help_cn
+        return 0
+      fi
       cat <<'EOF'
 TermKit v2.0 — Cross-platform terminal toolkit (ls/cat/cd/rm/grep/find are untouched)
 
 Usage:
-  termkit --help                   Show this quick reference
-  termkit status                   Show terminal mode, active config & tool status
+  termkit --help [-cn]              Show this quick reference (add -cn for Chinese)
+  termkit status                    Show terminal mode, active config & tool status
   termkit mode <auto|plain|nf2|nf3> Switch icon mode for current terminal window
-  termkit refresh                  Clear cached shell init scripts
-  termkit --version                Show TermKit version
+  termkit refresh                   Clear cached shell init scripts
+  termkit --version                 Show TermKit version
 
 Shortcuts:
   View & List

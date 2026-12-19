@@ -68,7 +68,7 @@ Options:
   --no-install        Skip all binary & plugin downloads (deploy configs & hooks only)
   --shell <target>    Configure specific shell: auto (default), bash, zsh, fish, all
   --uninstall         Remove TermKit hooks & restore disabled third-party prompt lines
-  -h, --help          Show this help message
+  -h, --help [-cn]    Show this help message (add -cn for Chinese)
 
 Environment:
   TERMKIT_REPO        Override GitHub repo (default: zaynlee-Z/termkit)
@@ -76,6 +76,33 @@ Environment:
   TERMKIT_PLAIN=1     Same as --plain
 
 Quick restore anytime:
+  curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install.sh | bash -s -- --uninstall
+EOF
+}
+
+usage_cn() {
+  cat <<'EOF'
+TermKit — 轻量跨平台终端提效工具箱（Starship + 5 个 CLI 工具 + 14 个快捷命令）
+
+用法: install.sh [参数]
+
+安装档位:
+  --full              (默认) Starship + Zsh 插件 + fzf, zoxide, eza, bat, rg
+  --standard          Starship + Zsh 插件 + fzf, zoxide（已有 eza/bat/rg 自动启用）
+  --minimal           极简 VPS 模式：仅 Starship + 零依赖手感 + 原生降级快捷命令
+
+常用参数:
+  --check, --preview  只读诊断与效果预览（不修改任何文件）
+  --plain, --ascii    全终端强制纯 ASCII 无图标配置
+  --no-tools          跳过安装 5 个可选 CLI 工具（fzf, zoxide, eza, bat, rg）
+  --no-zsh-plugins    跳过安装 Zsh 自动建议与语法高亮插件
+  --no-brew           macOS 下不自动安装 Homebrew
+  --no-install        不下载任何二进制与插件，仅更新配置与 Hook
+  --shell <目标>      指定配置某个 Shell：auto(默认), bash, zsh, fish, all
+  --uninstall         一键卸载 TermKit 并原样恢复被禁用的旧提示符行
+  -h, --help [-cn]    查看帮助（加 -cn 显示中文说明）
+
+一键恢复:
   curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install.sh | bash -s -- --uninstall
 EOF
 }
@@ -135,7 +162,15 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     -h|--help)
-      usage
+      if [[ "${2:-}" == "-cn" || "${2:-}" == "--cn" || "${2:-}" == "cn" ]]; then
+        usage_cn
+      else
+        usage
+      fi
+      exit 0
+      ;;
+    --help-cn)
+      usage_cn
       exit 0
       ;;
     *)

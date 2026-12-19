@@ -1,4 +1,4 @@
-# TermKit curated aliases & helpers for PowerShell 7 and Windows PowerShell 5.1.
+﻿# TermKit curated aliases & helpers for PowerShell 7 and Windows PowerShell 5.1.
 # Pure ASCII encoding for full PowerShell 5.1 compatibility.
 # Rule: NEVER override PowerShell built-ins (ls, cat, cd, rm, gc, gp, gl, gm, h, r).
 
@@ -97,18 +97,63 @@ function gd { & git diff @args }
 function gds { & git diff --staged @args }
 function glog { & git log --oneline --graph --decorate -n 20 @args }
 
-# --- Standard TermKit CLI (termkit --help | status | mode | refresh | --version) ---
+# --- Standard TermKit CLI (termkit --help [-cn] | status | mode | refresh | --version) ---
+function _TermKit-HelpCn {
+    @'
+TermKit v2.0 - 轻量跨平台终端提效工具箱（系统原语 ls/cat/cd/rm/gc/gp/gl 未改动）
+
+用法:
+  termkit --help [-cn]              查看速查表（加 -cn 显示中文说明）
+  termkit status                    查看当前终端、模式、生效配置及工具状态
+  termkit mode <auto|plain|nf2|nf3> 切换当前终端窗口图标模式
+  termkit refresh                   清理缓存的 Shell 初始化脚本（下次开壳自动重建）
+  termkit --version                 查看版本
+
+快捷命令:
+  查看与列表
+    l  [路径]          紧凑横向多列网格              (eza -> Format-Wide)
+    ll [路径]          详情列表（不含隐藏文件）      (eza -> Get-ChildItem)
+    la [路径]          详情列表（包含隐藏文件）      (eza -> Get-ChildItem -Force)
+    lt [路径]          2 层目录树（防刷屏）          (eza -> Get-ChildItem -Depth 1)
+    bcat <文件>        语法高亮查看（无边框易复制）  (bat -> Get-Content)
+
+  导航与搜索
+    .. / ...           返回上 1 级 / 上 2 级目录
+    z / zi             智能目录跳转 / 交互选择目录   (zoxide)
+    Ctrl+R             模糊搜索历史命令              (fzf)
+    mkcd <目录>        创建目录并立即进入
+    ff <关键词>        按文件名快速递归查找          (rg -> Get-ChildItem -Recurse)
+    ports              查看本机监听 TCP 端口         (Get-NetTCPConnection / netstat)
+
+  Git（仅只读查询）
+    gst                git status -sb
+    gd / gds           git diff / git diff --staged
+    glog               紧凑 20 条提交图
+
+卸载与一键还原:
+  .\install-windows.ps1 -Uninstall
+'@
+}
+
 function termkit {
     $cfgHome = Join-Path $HOME ".config"
     $tkEzaDir = Join-Path $cfgHome "termkit\eza"
     $cmd = if ($args.Count -gt 0) { [string]$args[0] } else { "help" }
+    $arg2 = if ($args.Count -gt 1) { [string]$args[1] } else { "" }
     switch ($cmd) {
+        { $_ -in @("-cn", "--cn", "--help-cn", "help-cn") } {
+            _TermKit-HelpCn
+        }
         { $_ -in @("", "-h", "--help", "help") } {
+            if ($arg2 -in @("-cn", "--cn", "cn")) {
+                _TermKit-HelpCn
+                return
+            }
             @'
 TermKit v2.0 - Cross-platform terminal toolkit (ls/cat/cd/rm/gc/gp/gl are untouched)
 
 Usage:
-  termkit --help                    Show this quick reference
+  termkit --help [-cn]              Show this quick reference (add -cn for Chinese)
   termkit status                    Show active config & tool status
   termkit mode <auto|plain|nf2|nf3> Switch icon mode for current terminal window
   termkit refresh                   Clear cached shell init scripts

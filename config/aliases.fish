@@ -142,7 +142,42 @@ function glog --wraps="git log" --description "Compact 20-commit graph log"
     git log --oneline --graph --decorate -n 20 $argv
 end
 
-# --- Standard TermKit CLI (termkit --help | status | mode | refresh | --version) ---
+# --- Standard TermKit CLI (termkit --help [-cn] | status | mode | refresh | --version) ---
+function _termkit_help_cn
+    echo "TermKit v2.0 — 轻量跨平台终端提效工具箱（系统原语 ls/cat/cd/rm/grep/find 未改动）"
+    echo ""
+    echo "用法:"
+    echo "  termkit --help [-cn]              查看速查表（加 -cn 显示中文说明）"
+    echo "  termkit status                    查看当前终端、模式、生效配置及工具状态"
+    echo "  termkit mode <auto|plain|nf2|nf3> 切换当前终端窗口图标模式"
+    echo "  termkit refresh                   清理缓存的 Shell 初始化脚本（下次开壳自动重建）"
+    echo "  termkit --version                 查看版本"
+    echo ""
+    echo "快捷命令:"
+    echo "  查看与列表"
+    echo "    l  [路径]          紧凑横向多列网格              (eza -> ls -C)"
+    echo "    ll [路径]          详情列表（不含隐藏文件）      (eza -> ls -lh)"
+    echo "    la [路径]          详情列表（包含隐藏文件）      (eza -> ls -lAh)"
+    echo "    lt [路径]          2 层目录树（防刷屏）          (eza -> tree -> find)"
+    echo "    bcat <文件>        语法高亮查看（无边框易复制）  (bat/batcat -> cat)"
+    echo ""
+    echo "  导航与搜索"
+    echo "    .. / ...           返回上 1 级 / 上 2 级目录"
+    echo "    z / zi             智能目录跳转 / 交互选择目录   (zoxide)"
+    echo "    Ctrl+R / Ctrl+T    模糊搜索历史命令 / 模糊选文件 (fzf)"
+    echo "    mkcd <目录>        创建目录并立即进入"
+    echo "    ff <关键词>        按文件名快速递归查找          (rg -> find)"
+    echo "    ports              查看本机监听 TCP 端口         (lsof / ss / netstat)"
+    echo ""
+    echo "  Git（仅只读查询）"
+    echo "    gst                git status -sb"
+    echo "    gd / gds           git diff / git diff --staged"
+    echo "    glog               紧凑 20 条提交图"
+    echo ""
+    echo "卸载与一键还原:"
+    echo "  curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install.sh | bash -s -- --uninstall"
+end
+
 function termkit --description "TermKit CLI help, status, mode switching, and cache management"
     set -l cfg_home "$HOME/.config"
     if set -q XDG_CONFIG_HOME; and test -n "$XDG_CONFIG_HOME"
@@ -153,11 +188,17 @@ function termkit --description "TermKit CLI help, status, mode switching, and ca
         set cmd $argv[1]
     end
     switch $cmd
+        case -cn --cn --help-cn help-cn
+            _termkit_help_cn
         case "" -h --help help
+            if test (count $argv) -gt 1; and contains -- $argv[2] -cn --cn cn
+                _termkit_help_cn
+                return 0
+            end
             echo "TermKit v2.0 — Cross-platform terminal toolkit (ls/cat/cd/rm/grep/find are untouched)"
             echo ""
             echo "Usage:"
-            echo "  termkit --help                    Show this quick reference"
+            echo "  termkit --help [-cn]              Show this quick reference (add -cn for Chinese)"
             echo "  termkit status                    Show terminal mode, active config & tool status"
             echo "  termkit mode <auto|plain|nf2|nf3> Switch icon mode for current terminal window"
             echo "  termkit refresh                   Clear cached shell init scripts"
