@@ -8,6 +8,13 @@ $env:STARSHIP_CONFIG = Join-Path $HOME ".config\starship.toml"
 if ($env:TERMKIT_PLAIN -eq "1") {
     Remove-Item Env:EZA_ICONS_AUTO -ErrorAction SilentlyContinue
 }
+if (-not $env:EZA_CONFIG_DIR) {
+    $userEzaTheme = Join-Path $HOME ".config\eza\theme.yml"
+    $tkEzaDir = Join-Path $HOME ".config\termkit\eza"
+    if (-not (Test-Path -LiteralPath $userEzaTheme) -and (Test-Path -LiteralPath (Join-Path $tkEzaDir "theme.yml"))) {
+        $env:EZA_CONFIG_DIR = $tkEzaDir
+    }
+}
 if ($PSVersionTable.PSVersion.Major -lt 7) {
     try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 }

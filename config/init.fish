@@ -43,6 +43,11 @@ if test "$TERMKIT_PLAIN" = "1"; or test "$TERM_PROGRAM" = "Apple_Terminal"; or t
     end
 end
 
+# 3b. NF-v2/v3 compatible eza icon theme (only if user has no custom eza config)
+if not set -q EZA_CONFIG_DIR; and not test -f "$_tk_cfg_home/eza/theme.yml"; and test -f "$_tk_cfg_home/termkit/eza/theme.yml"
+    set -gx EZA_CONFIG_DIR "$_tk_cfg_home/termkit/eza"
+end
+
 # 4. Safe runtime prompt-hook sanitizer (only removes Oh My Posh hooks, preserves native Fish Vi prompt)
 functions -e omp_postexec omp_repaint_prompt 2>/dev/null
 if functions -q fish_mode_prompt; and functions fish_mode_prompt | string match -q '*oh-my-posh*'

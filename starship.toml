@@ -4,7 +4,7 @@ add_newline = false
 command_timeout = 1000
 scan_timeout = 100
 
-format = "$username$hostname  $directory$git_branch$git_status$python$nodejs$java$rust$golang$conda$time$cmd_duration\n$character"
+format = "$username$hostname  $directory$git_branch$git_status$python$nodejs$bun$java$rust$golang$php$dotnet$lua$conda$docker_context$time$cmd_duration\n$character"
 
 [username]
 show_always = true
@@ -53,6 +53,10 @@ format = "[ py:$version]($style)[(\\($virtualenv\\))]($style)  "
 style = "bold green"
 format = "[ node:$version]($style)  "
 
+[bun]
+style = "bold yellow"
+format = "[ bun:$version]($style)  "
+
 [java]
 style = "red"
 format = "[ java:$version]($style)  "
@@ -65,10 +69,27 @@ format = "[ rust:$version]($style)  "
 style = "bold cyan"
 format = "[ go:$version]($style)  "
 
+[php]
+style = "bold purple"
+format = "[ php:$version]($style)  "
+
+[dotnet]
+style = "bold blue"
+format = "[ dotnet:$version]($style)  "
+
+[lua]
+style = "bold blue"
+format = "[ lua:$version]($style)  "
+
 [conda]
 style = "green bold"
 format = "[ env:$environment]($style)  "
 ignore_base = true
+
+[docker_context]
+style = "bold blue"
+only_with_files = true
+format = "[ docker:$context]($style)  "
 
 [time]
 disabled = false

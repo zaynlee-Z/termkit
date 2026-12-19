@@ -1,0 +1,197 @@
+# TermKit eza theme — Nerd Font v2 & v3 compatible glyph overrides
+# Maps common files/extensions that eza v0.20+ assigns to NF v3 high codepoints (U+F0000+)
+# back to universal BMP Nerd Font glyphs (U+E600..U+F4FF) so Termius & older NF v2 fonts
+# never display missing-glyph diamonds. Colors remain eza's native defaults.
+
+filenames:
+  .bashrc:
+    icon: { glyph: "" }
+  .bash_profile:
+    icon: { glyph: "" }
+  .bash_history:
+    icon: { glyph: "" }
+  .bash_logout:
+    icon: { glyph: "" }
+  .profile:
+    icon: { glyph: "" }
+  .zshrc:
+    icon: { glyph: "" }
+  .zprofile:
+    icon: { glyph: "" }
+  .zshenv:
+    icon: { glyph: "" }
+  .zsh_history:
+    icon: { glyph: "" }
+  .zlogin:
+    icon: { glyph: "" }
+  .inputrc:
+    icon: { glyph: "" }
+  .env:
+    icon: { glyph: "" }
+  .env.local:
+    icon: { glyph: "" }
+  .env.example:
+    icon: { glyph: "" }
+  .editorconfig:
+    icon: { glyph: "" }
+  .gitignore:
+    icon: { glyph: "" }
+  .gitattributes:
+    icon: { glyph: "" }
+  .gitmodules:
+    icon: { glyph: "" }
+  Dockerfile:
+    icon: { glyph: "" }
+  docker-compose.yml:
+    icon: { glyph: "" }
+  docker-compose.yaml:
+    icon: { glyph: "" }
+  compose.yml:
+    icon: { glyph: "" }
+  compose.yaml:
+    icon: { glyph: "" }
+  .dockerignore:
+    icon: { glyph: "" }
+  Makefile:
+    icon: { glyph: "" }
+  README.md:
+    icon: { glyph: "" }
+  CHANGELOG.md:
+    icon: { glyph: "" }
+  LICENSE:
+    icon: { glyph: "" }
+
+extensions:
+  # Shells & scripts
+  sh:
+    icon: { glyph: "" }
+  bash:
+    icon: { glyph: "" }
+  zsh:
+    icon: { glyph: "" }
+  fish:
+    icon: { glyph: "" }
+  ps1:
+    icon: { glyph: "" }
+  psm1:
+    icon: { glyph: "" }
+  psd1:
+    icon: { glyph: "" }
+  bat:
+    icon: { glyph: "" }
+  cmd:
+    icon: { glyph: "" }
+
+  # Config & data
+  toml:
+    icon: { glyph: "" }
+  yml:
+    icon: { glyph: "" }
+  yaml:
+    icon: { glyph: "" }
+  ini:
+    icon: { glyph: "" }
+  cfg:
+    icon: { glyph: "" }
+  conf:
+    icon: { glyph: "" }
+  env:
+    icon: { glyph: "" }
+  lock:
+    icon: { glyph: "" }
+  json:
+    icon: { glyph: "" }
+  jsonc:
+    icon: { glyph: "" }
+
+  # Docs & logs
+  md:
+    icon: { glyph: "" }
+  mdx:
+    icon: { glyph: "" }
+  txt:
+    icon: { glyph: "" }
+  log:
+    icon: { glyph: "" }
+  pdf:
+    icon: { glyph: "" }
+
+  # Common languages
+  py:
+    icon: { glyph: "" }
+  js:
+    icon: { glyph: "" }
+  mjs:
+    icon: { glyph: "" }
+  cjs:
+    icon: { glyph: "" }
+  ts:
+    icon: { glyph: "" }
+  mts:
+    icon: { glyph: "" }
+  cts:
+    icon: { glyph: "" }
+  jsx:
+    icon: { glyph: "" }
+  tsx:
+    icon: { glyph: "" }
+  go:
+    icon: { glyph: "" }
+  rs:
+    icon: { glyph: "" }
+  java:
+    icon: { glyph: "" }
+  php:
+    icon: { glyph: "" }
+  lua:
+    icon: { glyph: "" }
+  cs:
+    icon: { glyph: "" }
+  html:
+    icon: { glyph: "" }
+  htm:
+    icon: { glyph: "" }
+  css:
+    icon: { glyph: "" }
+  scss:
+    icon: { glyph: "" }
+  xml:
+    icon: { glyph: "" }
+  sql:
+    icon: { glyph: "" }
+  db:
+    icon: { glyph: "" }
+  sqlite:
+    icon: { glyph: "" }
+
+  # Archives & media
+  zip:
+    icon: { glyph: "" }
+  tar:
+    icon: { glyph: "" }
+  gz:
+    icon: { glyph: "" }
+  tgz:
+    icon: { glyph: "" }
+  xz:
+    icon: { glyph: "" }
+  bz2:
+    icon: { glyph: "" }
+  7z:
+    icon: { glyph: "" }
+  rar:
+    icon: { glyph: "" }
+  zst:
+    icon: { glyph: "" }
+  png:
+    icon: { glyph: "" }
+  jpg:
+    icon: { glyph: "" }
+  jpeg:
+    icon: { glyph: "" }
+  gif:
+    icon: { glyph: "" }
+  webp:
+    icon: { glyph: "" }
+  svg:
+    icon: { glyph: "" }

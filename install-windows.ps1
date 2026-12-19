@@ -326,6 +326,10 @@ try {
         Copy-Item -LiteralPath $src -Destination $dest -Force
     }
 
+    $ezaThemeDir = Join-Path $termkitCfgDir "eza"
+    New-Item -ItemType Directory -Path $ezaThemeDir -Force | Out-Null
+    Copy-Item -LiteralPath (Resolve-RepoFile "config/eza-theme.yml") -Destination (Join-Path $ezaThemeDir "theme.yml") -Force
+
     # 3. Configure PowerShell profiles
     foreach ($p in $profileTargets) {
         Ensure-Profile $p

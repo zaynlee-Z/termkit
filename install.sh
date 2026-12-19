@@ -565,6 +565,11 @@ for rel in config/init.zsh config/init.bash config/init.fish config/aliases.sh c
   chmod 644 "$dest"
 done
 
+mkdir -p "$TERMKIT_CFG_DIR/eza"
+src_eza_theme="$(resolve_repo_file "config/eza-theme.yml")"
+cp -f "$src_eza_theme" "$TERMKIT_CFG_DIR/eza/theme.yml"
+chmod 644 "$TERMKIT_CFG_DIR/eza/theme.yml"
+
 # 1b. Auto-install Homebrew on macOS when missing (safe fallback to ~/.local/bin if unavailable)
 ensure_homebrew_macos() {
   [[ "$IS_MACOS" -eq 1 && "$NO_BREW" -eq 0 && "$TIER" != "minimal" ]] || return 0
