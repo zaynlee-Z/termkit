@@ -140,6 +140,7 @@ TermKit v2.0 — 轻量跨平台终端提效工具箱（系统原语 ls/cat/cd/r
   termkit --help [-cn]              查看速查表（加 -cn 显示中文说明）
   termkit status                    查看当前终端、模式、生效配置及工具状态
   termkit mode <auto|plain|nf2|nf3> 切换当前终端窗口图标模式
+  termkit update [--full]           手动拉取最新配置（默认仅更配置，加 --full 同步工具）
   termkit refresh                   清理缓存的 Shell 初始化脚本（下次开壳自动重建）
   termkit --version                 查看版本
 
@@ -187,6 +188,7 @@ Usage:
   termkit --help [-cn]              Show this quick reference (add -cn for Chinese)
   termkit status                    Show terminal mode, active config & tool status
   termkit mode <auto|plain|nf2|nf3> Switch icon mode for current terminal window
+  termkit update [--full]           Manually pull latest TermKit configs (--full checks tools)
   termkit refresh                   Clear cached shell init scripts
   termkit --version                 Show TermKit version
 
@@ -296,6 +298,20 @@ EOF
           return 1
           ;;
       esac
+      ;;
+    update)
+      shift
+      local update_url="https://raw.githubusercontent.com/${TERMKIT_REPO:-zaynlee-Z/termkit}/${TERMKIT_BRANCH:-main}/install.sh"
+      if [ $# -eq 0 ]; then
+        curl -fsSL --retry 3 "$update_url" | bash -s -- --no-install || return 1
+      else
+        curl -fsSL --retry 3 "$update_url" | bash -s -- "$@" || return 1
+      fi
+      if [ -r "$cfg_home/termkit/aliases.sh" ]; then
+        # shellcheck disable=SC1090
+        . "$cfg_home/termkit/aliases.sh"
+      fi
+      echo "Reloaded aliases in current window (reopen terminal if prompt/init changed)."
       ;;
     refresh)
       local cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/termkit"

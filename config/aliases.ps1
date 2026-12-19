@@ -106,6 +106,7 @@ TermKit v2.0 - 轻量跨平台终端提效工具箱（系统原语 ls/cat/cd/rm/
   termkit --help [-cn]              查看速查表（加 -cn 显示中文说明）
   termkit status                    查看当前终端、模式、生效配置及工具状态
   termkit mode <auto|plain|nf2|nf3> 切换当前终端窗口图标模式
+  termkit update [-Full]            手动拉取最新配置（默认仅更配置，加 -Full 同步工具）
   termkit refresh                   清理缓存的 Shell 初始化脚本（下次开壳自动重建）
   termkit --version                 查看版本
 
@@ -156,6 +157,7 @@ Usage:
   termkit --help [-cn]              Show this quick reference (add -cn for Chinese)
   termkit status                    Show active config & tool status
   termkit mode <auto|plain|nf2|nf3> Switch icon mode for current terminal window
+  termkit update [-Full]            Manually pull latest TermKit configs (-Full checks tools)
   termkit refresh                   Clear cached shell init scripts
   termkit --version                 Show TermKit version
 
@@ -261,6 +263,30 @@ Uninstall / Restore:
                     Write-Error "termkit mode: unknown mode '$target' (expected: auto|plain|nf2|nf3)"
                 }
             }
+        }
+        "update" {
+            $repo = if ($env:TERMKIT_REPO) { $env:TERMKIT_REPO } else { "zaynlee-Z/termkit" }
+            $branch = if ($env:TERMKIT_BRANCH) { $env:TERMKIT_BRANCH } else { "main" }
+            $url = "https://raw.githubusercontent.com/$repo/$branch/install-windows.ps1"
+            $tmpPs1 = Join-Path ([IO.Path]::GetTempPath()) "termkit-update-$PID.ps1"
+            try {
+                if ($PSVersionTable.PSVersion.Major -lt 7) {
+                    try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
+                }
+                Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $tmpPs1
+                if ($arg2 -in @("-Full", "--full", "full")) {
+                    & $tmpPs1
+                }
+                else {
+                    & $tmpPs1 -NoInstall
+                }
+            }
+            finally {
+                Remove-Item -LiteralPath $tmpPs1 -Force -ErrorAction SilentlyContinue
+            }
+            $aliasFile = Join-Path $cfgHome "termkit\aliases.ps1"
+            if (Test-Path -LiteralPath $aliasFile) { . $aliasFile }
+            Write-Output "Reloaded aliases in current window (reopen pwsh if prompt/init changed)."
         }
         "refresh" {
             $cacheDir = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA "termkit\cache" } else { Join-Path $HOME ".cache\termkit\init" }

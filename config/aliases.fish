@@ -150,6 +150,7 @@ function _termkit_help_cn
     echo "  termkit --help [-cn]              查看速查表（加 -cn 显示中文说明）"
     echo "  termkit status                    查看当前终端、模式、生效配置及工具状态"
     echo "  termkit mode <auto|plain|nf2|nf3> 切换当前终端窗口图标模式"
+    echo "  termkit update [--full]           手动拉取最新配置（默认仅更配置，加 --full 同步工具）"
     echo "  termkit refresh                   清理缓存的 Shell 初始化脚本（下次开壳自动重建）"
     echo "  termkit --version                 查看版本"
     echo ""
@@ -201,6 +202,7 @@ function termkit --description "TermKit CLI help, status, mode switching, and ca
             echo "  termkit --help [-cn]              Show this quick reference (add -cn for Chinese)"
             echo "  termkit status                    Show terminal mode, active config & tool status"
             echo "  termkit mode <auto|plain|nf2|nf3> Switch icon mode for current terminal window"
+            echo "  termkit update [--full]           Manually pull latest TermKit configs (--full checks tools)"
             echo "  termkit refresh                   Clear cached shell init scripts"
             echo "  termkit --version                 Show TermKit version"
             echo ""
@@ -313,6 +315,25 @@ function termkit --description "TermKit CLI help, status, mode switching, and ca
                     echo "termkit mode: unknown mode '$target' (expected: auto|plain|nf2|nf3)" >&2
                     return 1
             end
+        case update
+            set -l repo "zaynlee-Z/termkit"
+            if set -q TERMKIT_REPO; and test -n "$TERMKIT_REPO"
+                set repo "$TERMKIT_REPO"
+            end
+            set -l branch "main"
+            if set -q TERMKIT_BRANCH; and test -n "$TERMKIT_BRANCH"
+                set branch "$TERMKIT_BRANCH"
+            end
+            set -l update_url "https://raw.githubusercontent.com/$repo/$branch/install.sh"
+            if test (count $argv) -gt 1
+                curl -fsSL --retry 3 "$update_url" | bash -s -- $argv[2..-1]; or return 1
+            else
+                curl -fsSL --retry 3 "$update_url" | bash -s -- --no-install; or return 1
+            end
+            if test -r "$cfg_home/termkit/aliases.fish"
+                source "$cfg_home/termkit/aliases.fish"
+            end
+            echo "Reloaded aliases in current window (reopen terminal if prompt/init changed)."
         case refresh
             set -l cache_home "$HOME/.cache"
             if set -q XDG_CACHE_HOME; and test -n "$XDG_CACHE_HOME"
