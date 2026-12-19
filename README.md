@@ -16,7 +16,7 @@
 
 ### 快速启动（一键安装）
 
-> Win 与 Unix 仅一键入口命令不同，装好后的 **15 个快捷命令（`ll`/`la`/`lt`/`bcat`/`z`/`mkcd`/`ff`/`ports`/`gst`/`tkhelp` 等）在全平台完全一致**。
+> Win 与 Unix 仅一键入口命令不同，装好后的 **15 个快捷命令（`ll`/`la`/`lt`/`bcat`/`z`/`mkcd`/`ff`/`ports`/`gst`/`termkit --help` 等）在全平台完全一致**。
 
 #### macOS / Linux / WSL
 
@@ -35,7 +35,7 @@ curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install.sh
 irm https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install-windows.ps1 | iex
 ```
 
-> 装完重开终端，输入 **`tkhelp`** 即可随时查阅一页速查表。
+> 装完重开终端，输入 **`termkit --help`** 随时查阅速查表（或 **`termkit status`** 查看工具状态）。
 
 ### 三档模式与常用参数
 
@@ -73,7 +73,7 @@ irm https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install-windows.p
 
 > **关于 CMD**：Starship 官方不支持原生 `cmd.exe`，如需在 CMD 中使用请先安装 [Clink](https://chrisant996.github.io/clink/)。
 
-### 快捷命令速查（终端内运行 `tkhelp` 随时查看）
+### 快捷命令速查（终端内运行 `termkit --help` 随时查看）
 
 > **注意**：`ls` / `cat` / `cd` / `rm` / `grep` / `find` 保持原样未改动；删除仍是原生 `rm -rf`，Git 写操作仍是原生 `git commit` / `git push`。
 
@@ -89,7 +89,7 @@ irm https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install-windows.p
 | | `ff <词>` | 按文件名快速递归搜索 | `rg` → `find` / `Get-ChildItem` |
 | | `ports` | 查看本机监听 TCP 端口 | macOS `lsof` / Linux `ss` / Win `Get-NetTCPConnection` |
 | **Git 只读** | `gst` / `gd` / `gds` / `glog` | `status -sb` / `diff` / `diff --staged` / 20 条紧凑提交图 | 原生 `git` |
-| **帮助** | `tkhelp` | 打印本速查表 | 全平台内置 |
+| **帮助与管理** | `termkit --help` / `status` / `refresh` | 查看速查表 / 工具与模式状态 / 清理 init 缓存 | 全平台内置 |
 
 ### 一键卸载与还原
 
@@ -119,7 +119,7 @@ A lightweight, stable, cross-platform one-click terminal productivity kit for **
 
 ### Quick Start
 
-> Only the one-line bootstrap differs between Unix and Windows — all **15 TermKit commands (`ll`, `la`, `lt`, `bcat`, `z`, `mkcd`, `ff`, `ports`, `gst`, `tkhelp`, etc.) work identically across every OS**.
+> Only the one-line bootstrap differs between Unix and Windows — all **15 TermKit commands (`ll`, `la`, `lt`, `bcat`, `z`, `mkcd`, `ff`, `ports`, `gst`, `termkit --help`, etc.) work identically across every OS**.
 
 #### macOS / Linux / WSL
 
@@ -138,7 +138,7 @@ curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install.sh
 irm https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install-windows.ps1 | iex
 ```
 
-> Reopen your terminal and run **`tkhelp`** anytime for the built-in 1-page cheat sheet.
+> Reopen your terminal and run **`termkit --help`** anytime for the cheat sheet (or **`termkit status`** to inspect active mode & tools).
 
 ### Tiers & Options
 
@@ -176,7 +176,7 @@ Full install is enabled by default; pass a tier or opt-out flag on constrained/o
 
 > **CMD note**: Native `cmd.exe` is not supported by Starship directly; install [Clink](https://chrisant996.github.io/clink/) if you need Starship in CMD.
 
-### Shortcut Cheat Sheet (run `tkhelp` anytime)
+### Shortcut Cheat Sheet (run `termkit --help` anytime)
 
 > **Safety**: `ls`, `cat`, `cd`, `rm`, `grep`, and `find` remain native; destructive deletes stay `rm -rf` and mutating Git commands stay explicit (`git commit`, `git push`).
 
@@ -192,7 +192,7 @@ Full install is enabled by default; pass a tier or opt-out flag on constrained/o
 | | `ff <pattern>` | Fast recursive filename search | `rg` → `find` / `Get-ChildItem` |
 | | `ports` | List listening TCP ports | macOS `lsof` / Linux `ss` / Win `Get-NetTCPConnection` |
 | **Git (RO)** | `gst` / `gd` / `gds` / `glog` | `status -sb` / `diff` / `diff --staged` / 20-commit graph log | Native `git` |
-| **Help** | `tkhelp` | Print this cheat sheet in your terminal | Built-in everywhere |
+| **CLI** | `termkit --help` / `status` / `refresh` | Show cheat sheet / active mode & tools / clear init cache | Built-in everywhere |
 
 ### One-Click Uninstall & Restore
 

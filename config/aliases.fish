@@ -124,29 +124,83 @@ function glog --wraps="git log" --description "Compact 20-commit graph log"
     git log --oneline --graph --decorate -n 20 $argv
 end
 
-# --- Built-in Quick Reference ---
-function tkhelp --description "Show TermKit quick reference"
-    echo "TermKit Quick Reference (system primitives ls/cat/cd/rm/grep/find are untouched)"
-    echo ""
-    echo "  View & List"
-    echo "    ll [path]     Long list with sizes & git status (eza -> ls)"
-    echo "    la [path]     Long list including hidden files  (eza -> ls -A)"
-    echo "    lt [path]     2-level directory tree            (eza -> tree -> find)"
-    echo "    bcat <file>   Syntax-highlighted copy-safe view (bat/batcat -> cat)"
-    echo ""
-    echo "  Navigation & Search"
-    echo "    .. / ...      Up 1 / 2 directories"
-    echo "    z / zi        Smart directory jump / interactive picker (zoxide)"
-    echo "    Ctrl+R / T    Fuzzy command history / file finder       (fzf)"
-    echo "    mkcd <dir>    Create directory and cd into it"
-    echo "    ff <pattern>  Fast filename search (rg -> find)"
-    echo "    ports         List listening TCP ports (lsof / ss / netstat)"
-    echo ""
-    echo "  Git (read-only)"
-    echo "    gst           git status -sb"
-    echo "    gd / gds      git diff / git diff --staged"
-    echo "    glog          Compact 20-commit graph log"
-    echo ""
-    echo "  Maintenance"
-    echo "    Uninstall / restore: curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install.sh | bash -s -- --uninstall"
+# --- Standard TermKit CLI (termkit --help | status | refresh | --version) ---
+function termkit --description "TermKit CLI help, status, and cache management"
+    set -l cmd "help"
+    if test (count $argv) -gt 0
+        set cmd $argv[1]
+    end
+    switch $cmd
+        case "" -h --help help
+            echo "TermKit v2.0 — Cross-platform terminal toolkit (ls/cat/cd/rm/grep/find are untouched)"
+            echo ""
+            echo "Usage:"
+            echo "  termkit --help       Show this quick reference"
+            echo "  termkit status       Show terminal mode, active Starship config & tool status"
+            echo "  termkit refresh      Clear cached shell init scripts (rebuilds on next shell open)"
+            echo "  termkit --version    Show TermKit version"
+            echo ""
+            echo "Shortcuts:"
+            echo "  View & List"
+            echo "    ll [path]          Long list with sizes & git status (eza -> ls)"
+            echo "    la [path]          Long list including hidden files  (eza -> ls -A)"
+            echo "    lt [path]          2-level directory tree            (eza -> tree -> find)"
+            echo "    bcat <file>        Syntax-highlighted copy-safe view (bat/batcat -> cat)"
+            echo ""
+            echo "  Navigation & Search"
+            echo "    .. / ...           Up 1 / 2 directories"
+            echo "    z / zi             Smart directory jump / interactive picker (zoxide)"
+            echo "    Ctrl+R / Ctrl+T    Fuzzy command history / file finder       (fzf)"
+            echo "    mkcd <dir>         Create directory and cd into it"
+            echo "    ff <pattern>       Fast filename search (rg -> find)"
+            echo "    ports              List listening TCP ports (lsof / ss / netstat)"
+            echo ""
+            echo "  Git (read-only)"
+            echo "    gst                git status -sb"
+            echo "    gd / gds           git diff / git diff --staged"
+            echo "    glog               Compact 20-commit graph log"
+            echo ""
+            echo "Uninstall / Restore:"
+            echo "  curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install.sh | bash -s -- --uninstall"
+        case -v --version version
+            echo "termkit 2.0.0"
+        case status
+            set -l cfg_home "$HOME/.config"
+            if set -q XDG_CONFIG_HOME; and test -n "$XDG_CONFIG_HOME"
+                set cfg_home "$XDG_CONFIG_HOME"
+            end
+            set -l active_cfg "$cfg_home/starship.toml"
+            if set -q STARSHIP_CONFIG; and test -n "$STARSHIP_CONFIG"
+                set active_cfg "$STARSHIP_CONFIG"
+            end
+            set -l mode "icons"
+            if test (_termkit_eza_icon_flag) = "--icons=never"
+                set mode "plain-ascii"
+            end
+            echo "TermKit Status"
+            echo "  Terminal : $TERM_PROGRAM (TERM=$TERM)"
+            echo "  Mode     : $mode"
+            echo "  Config   : $active_cfg"
+            set -l line ""
+            for t in starship fzf zoxide eza bat rg
+                if type -q $t
+                    set line "$line $t:ok"
+                else if test "$t" = "bat"; and type -q batcat
+                    set line "$line bat:ok(batcat)"
+                else
+                    set line "$line $t:fallback"
+                end
+            end
+            echo "  Tools    :$line"
+        case refresh
+            set -l cache_home "$HOME/.cache"
+            if set -q XDG_CACHE_HOME; and test -n "$XDG_CACHE_HOME"
+                set cache_home "$XDG_CACHE_HOME"
+            end
+            rm -rf "$cache_home/termkit"
+            echo "Cleared TermKit init cache ($cache_home/termkit). Reopen terminal to rebuild."
+        case '*'
+            echo "termkit: unknown subcommand '$cmd'. Run 'termkit --help'." >&2
+            return 1
+    end
 end

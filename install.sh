@@ -931,4 +931,4 @@ if [[ "$DISABLED_TOTAL" -gt 0 ]]; then
   echo "  Notice : Safely disabled $DISABLED_TOTAL conflicting prompt line(s)."
 fi
 echo "  Restore: curl -fsSL https://raw.githubusercontent.com/${DEFAULT_REPO}/${DEFAULT_BRANCH}/install.sh | bash -s -- --uninstall"
-echo "  Help   : Reopen your terminal and run 'tkhelp' for the 1-page cheat sheet."
+echo "  Help   : Reopen your terminal and run 'termkit --help' (or 'termkit status')."

@@ -88,31 +88,77 @@ function gd { & git diff @args }
 function gds { & git diff --staged @args }
 function glog { & git log --oneline --graph --decorate -n 20 @args }
 
-# --- Built-in Quick Reference ---
-function tkhelp {
-    @'
-TermKit Quick Reference (system primitives ls/cat/cd/rm/gc/gp/gl are untouched)
+# --- Standard TermKit CLI (termkit --help | status | refresh | --version) ---
+function termkit {
+    $cmd = if ($args.Count -gt 0) { [string]$args[0] } else { "help" }
+    switch ($cmd) {
+        { $_ -in @("", "-h", "--help", "help") } {
+            @'
+TermKit v2.0 - Cross-platform terminal toolkit (ls/cat/cd/rm/gc/gp/gl are untouched)
 
+Usage:
+  termkit --help       Show this quick reference
+  termkit status       Show active Starship config & tool status
+  termkit refresh      Clear cached shell init scripts (rebuilds on next shell open)
+  termkit --version    Show TermKit version
+
+Shortcuts:
   View & List
-    ll [path]     Long list with sizes & git status (eza -> Get-ChildItem)
-    la [path]     Long list including hidden files  (eza -> Get-ChildItem -Force)
-    lt [path]     2-level directory tree            (eza -> Get-ChildItem -Depth 1)
-    bcat <file>   Syntax-highlighted copy-safe view (bat -> Get-Content)
+    ll [path]          Long list with sizes & git status (eza -> Get-ChildItem)
+    la [path]          Long list including hidden files  (eza -> Get-ChildItem -Force)
+    lt [path]          2-level directory tree            (eza -> Get-ChildItem -Depth 1)
+    bcat <file>        Syntax-highlighted copy-safe view (bat -> Get-Content)
 
   Navigation & Search
-    .. / ...      Up 1 / 2 directories
-    z / zi        Smart directory jump / interactive picker (zoxide)
-    Ctrl+R        Fuzzy command history search              (fzf)
-    mkcd <dir>    Create directory and cd into it
-    ff <pattern>  Fast filename search (rg -> Get-ChildItem -Recurse)
-    ports         List listening TCP ports (Get-NetTCPConnection / netstat)
+    .. / ...           Up 1 / 2 directories
+    z / zi             Smart directory jump / interactive picker (zoxide)
+    Ctrl+R             Fuzzy command history search              (fzf)
+    mkcd <dir>         Create directory and cd into it
+    ff <pattern>       Fast filename search (rg -> Get-ChildItem -Recurse)
+    ports              List listening TCP ports (Get-NetTCPConnection / netstat)
 
   Git (read-only)
-    gst           git status -sb
-    gd / gds      git diff / git diff --staged
-    glog          Compact 20-commit graph log
+    gst                git status -sb
+    gd / gds           git diff / git diff --staged
+    glog               Compact 20-commit graph log
 
-  Maintenance
-    Uninstall / restore: .\install-windows.ps1 -Uninstall
+Uninstall / Restore:
+  .\install-windows.ps1 -Uninstall
 '@
+        }
+        { $_ -in @("-v", "--version", "version") } {
+            Write-Output "termkit 2.0.0"
+        }
+        "status" {
+            $activeCfg = if ($env:STARSHIP_CONFIG) { $env:STARSHIP_CONFIG } else { Join-Path $HOME ".config\starship.toml" }
+            $mode = if ($env:TERMKIT_PLAIN -eq "1") { "plain-ascii" } else { "icons" }
+            Write-Output "TermKit Status"
+            Write-Output "  Host     : $($Host.Name) (PS $($PSVersionTable.PSVersion))"
+            Write-Output "  Mode     : $mode"
+            Write-Output "  Config   : $activeCfg"
+            $parts = @()
+            foreach ($pair in @(
+                    @("starship", "starship.exe"),
+                    @("fzf", "fzf.exe"),
+                    @("zoxide", "zoxide.exe"),
+                    @("eza", "eza.exe"),
+                    @("bat", "bat.exe"),
+                    @("rg", "rg.exe")
+                )) {
+                $ok = if (Get-Command $pair[1] -ErrorAction SilentlyContinue) { "ok" } else { "fallback" }
+                $parts += "$($pair[0]):$ok"
+            }
+            Write-Output ("  Tools    : " + ($parts -join " "))
+        }
+        "refresh" {
+            $cacheDir = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA "termkit\cache" } else { Join-Path $HOME ".cache\termkit\init" }
+            if (Test-Path -LiteralPath $cacheDir) {
+                Remove-Item -LiteralPath $cacheDir -Recurse -Force
+            }
+            Write-Output "Cleared TermKit init cache ($cacheDir). Reopen terminal to rebuild."
+        }
+        default {
+            Write-Error "termkit: unknown subcommand '$cmd'. Run 'termkit --help'."
+        }
+    }
 }

@@ -424,7 +424,7 @@ command -v starship >/dev/null 2>&1 || [ -x "`$HOME/.local/bin/starship" ] || ec
         Write-Host "  Notice : Safely disabled $disabledTotal conflicting prompt line(s)."
     }
     Write-Host "  Restore: .\install-windows.ps1 -Uninstall"
-    Write-Host "  Help   : Reopen pwsh / VS Code / Termius and run 'tkhelp' for the 1-page cheat sheet."
+    Write-Host "  Help   : Reopen pwsh / VS Code / Termius and run 'termkit --help' (or 'termkit status')."
 }
 finally {
     if ($tempRoot -and (Test-Path -LiteralPath $tempRoot)) {

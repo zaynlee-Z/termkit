@@ -106,31 +106,75 @@ gd() { git diff "$@"; }
 gds() { git diff --staged "$@"; }
 glog() { git log --oneline --graph --decorate -n 20 "$@"; }
 
-# --- Built-in Quick Reference ---
-tkhelp() {
-  cat <<'EOF'
-TermKit Quick Reference (system primitives ls/cat/cd/rm/grep/find are untouched)
+# --- Standard TermKit CLI (termkit --help | status | refresh | --version) ---
+termkit() {
+  case "${1:-help}" in
+    ""|-h|--help|help)
+      cat <<'EOF'
+TermKit v2.0 — Cross-platform terminal toolkit (ls/cat/cd/rm/grep/find are untouched)
 
+Usage:
+  termkit --help       Show this quick reference
+  termkit status       Show terminal mode, active Starship config & tool status
+  termkit refresh      Clear cached shell init scripts (rebuilds on next shell open)
+  termkit --version    Show TermKit version
+
+Shortcuts:
   View & List
-    ll [path]     Long list with sizes & git status (eza -> ls)
-    la [path]     Long list including hidden files  (eza -> ls -A)
-    lt [path]     2-level directory tree            (eza -> tree -> find)
-    bcat <file>   Syntax-highlighted copy-safe view (bat/batcat -> cat)
+    ll [path]          Long list with sizes & git status (eza -> ls)
+    la [path]          Long list including hidden files  (eza -> ls -A)
+    lt [path]          2-level directory tree            (eza -> tree -> find)
+    bcat <file>        Syntax-highlighted copy-safe view (bat/batcat -> cat)
 
   Navigation & Search
-    .. / ...      Up 1 / 2 directories
-    z / zi        Smart directory jump / interactive picker (zoxide)
-    Ctrl+R / T    Fuzzy command history / file finder       (fzf)
-    mkcd <dir>    Create directory and cd into it
-    ff <pattern>  Fast filename search (rg -> find)
-    ports         List listening TCP ports (lsof / ss / netstat)
+    .. / ...           Up 1 / 2 directories
+    z / zi             Smart directory jump / interactive picker (zoxide)
+    Ctrl+R / Ctrl+T    Fuzzy command history / file finder       (fzf)
+    mkcd <dir>         Create directory and cd into it
+    ff <pattern>       Fast filename search (rg -> find)
+    ports              List listening TCP ports (lsof / ss / netstat)
 
   Git (read-only)
-    gst           git status -sb
-    gd / gds      git diff / git diff --staged
-    glog          Compact 20-commit graph log
+    gst                git status -sb
+    gd / gds           git diff / git diff --staged
+    glog               Compact 20-commit graph log
 
-  Maintenance
-    Uninstall / restore: curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install.sh | bash -s -- --uninstall
+Uninstall / Restore:
+  curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install.sh | bash -s -- --uninstall
 EOF
+      ;;
+    -v|--version|version)
+      echo "termkit 2.0.0"
+      ;;
+    status)
+      local cfg_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+      local active_cfg="${STARSHIP_CONFIG:-$cfg_home/starship.toml}"
+      local mode="icons"
+      _termkit_is_plain && mode="plain-ascii"
+      echo "TermKit Status"
+      echo "  Terminal : ${TERM_PROGRAM:-unset} (TERM=${TERM:-unset})"
+      echo "  Mode     : $mode"
+      echo "  Config   : $active_cfg"
+      local t line=""
+      for t in starship fzf zoxide eza bat rg; do
+        if command -v "$t" >/dev/null 2>&1; then
+          line="${line} ${t}:ok"
+        elif [ "$t" = "bat" ] && command -v batcat >/dev/null 2>&1; then
+          line="${line} bat:ok(batcat)"
+        else
+          line="${line} ${t}:fallback"
+        fi
+      done
+      echo "  Tools    :${line}"
+      ;;
+    refresh)
+      local cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/termkit"
+      rm -rf "$cache_dir"
+      echo "Cleared TermKit init cache ($cache_dir). Reopen terminal to rebuild."
+      ;;
+    *)
+      echo "termkit: unknown subcommand '$1'. Run 'termkit --help'." >&2
+      return 1
+      ;;
+  esac
 }
