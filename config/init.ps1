@@ -5,6 +5,9 @@
 if ($Host.Name -eq 'Windows PowerShell ISE Host') { return }
 
 $env:STARSHIP_CONFIG = Join-Path $HOME ".config\starship.toml"
+if ($env:TERMKIT_PLAIN -eq "1") {
+    Remove-Item Env:EZA_ICONS_AUTO -ErrorAction SilentlyContinue
+}
 if ($PSVersionTable.PSVersion.Major -lt 7) {
     try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 }

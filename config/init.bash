@@ -28,8 +28,9 @@ if [ -n "${SSH_CONNECTION:-}${SSH_TTY:-}" ] && [ -n "${TERM:-}" ] && command -v 
 fi
 
 # 3. Auto pure-ASCII fallback for non-Nerd-Font terminals
-if [ -z "${STARSHIP_CONFIG:-}" ] && { [ "${TERM_PROGRAM:-}" = "Apple_Terminal" ] || [ "${TERM:-}" = "linux" ]; }; then
-  if [ -f "$_tk_cfg_home/starship.plain.toml" ]; then
+if [ "${TERMKIT_PLAIN:-0}" = "1" ] || [ "${TERM_PROGRAM:-}" = "Apple_Terminal" ] || [ "${TERM:-}" = "linux" ]; then
+  unset EZA_ICONS_AUTO
+  if [ -z "${STARSHIP_CONFIG:-}" ] && [ -f "$_tk_cfg_home/starship.plain.toml" ]; then
     export STARSHIP_CONFIG="$_tk_cfg_home/starship.plain.toml"
   fi
 fi

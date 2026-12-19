@@ -36,8 +36,9 @@ if begin; set -q SSH_CONNECTION; or set -q SSH_TTY; end
 end
 
 # 3. Auto pure-ASCII fallback for non-Nerd-Font terminals
-if test -z "$STARSHIP_CONFIG"; and begin; test "$TERM_PROGRAM" = "Apple_Terminal"; or test "$TERM" = "linux"; end
-    if test -f "$_tk_cfg_home/starship.plain.toml"
+if test "$TERMKIT_PLAIN" = "1"; or test "$TERM_PROGRAM" = "Apple_Terminal"; or test "$TERM" = "linux"
+    set -e EZA_ICONS_AUTO
+    if test -z "$STARSHIP_CONFIG"; and test -f "$_tk_cfg_home/starship.plain.toml"
         set -gx STARSHIP_CONFIG "$_tk_cfg_home/starship.plain.toml"
     end
 end

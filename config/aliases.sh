@@ -23,10 +23,18 @@ _termkit_eza_icon_flag() {
   fi
 }
 
+_termkit_eza() {
+  if _termkit_is_plain; then
+    env -u EZA_ICONS_AUTO eza --icons=never "$@"
+  else
+    eza --icons=auto "$@"
+  fi
+}
+
 # --- Listing & Viewing (ll, la, lt, bcat) ---
 ll() {
   if command -v eza >/dev/null 2>&1; then
-    eza -lh --group-directories-first --git "$(_termkit_eza_icon_flag)" "$@"
+    _termkit_eza -lh --group-directories-first --git "$@"
   elif [ "$(uname -s 2>/dev/null)" = "Darwin" ]; then
     command ls -lhG "$@"
   else
@@ -36,7 +44,7 @@ ll() {
 
 la() {
   if command -v eza >/dev/null 2>&1; then
-    eza -lah --group-directories-first --git "$(_termkit_eza_icon_flag)" "$@"
+    _termkit_eza -lah --group-directories-first --git "$@"
   elif [ "$(uname -s 2>/dev/null)" = "Darwin" ]; then
     command ls -lAhG "$@"
   else
@@ -46,7 +54,7 @@ la() {
 
 lt() {
   if command -v eza >/dev/null 2>&1; then
-    eza --tree --level=2 --group-directories-first -I .git "$(_termkit_eza_icon_flag)" "$@"
+    _termkit_eza --tree --level=2 --group-directories-first -I .git "$@"
   elif command -v tree >/dev/null 2>&1; then
     tree -L 2 -I .git "$@"
   else

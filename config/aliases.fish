@@ -13,10 +13,18 @@ function _termkit_eza_icon_flag
     end
 end
 
+function _termkit_eza
+    if test (_termkit_eza_icon_flag) = "--icons=never"
+        env -u EZA_ICONS_AUTO eza --icons=never $argv
+    else
+        eza --icons=auto $argv
+    end
+end
+
 # --- Listing & Viewing (ll, la, lt, bcat) ---
 function ll --description "Long directory list (eza -> ls)"
     if type -q eza
-        eza -lh --group-directories-first --git (_termkit_eza_icon_flag) $argv
+        _termkit_eza -lh --group-directories-first --git $argv
     else if test (uname -s) = "Darwin"
         command ls -lhG $argv
     else
@@ -26,7 +34,7 @@ end
 
 function la --description "Long directory list with hidden files (eza -> ls -A)"
     if type -q eza
-        eza -lah --group-directories-first --git (_termkit_eza_icon_flag) $argv
+        _termkit_eza -lah --group-directories-first --git $argv
     else if test (uname -s) = "Darwin"
         command ls -lAhG $argv
     else
@@ -36,7 +44,7 @@ end
 
 function lt --description "Shallow 2-level tree (eza -> tree -> find)"
     if type -q eza
-        eza --tree --level=2 --group-directories-first -I .git (_termkit_eza_icon_flag) $argv
+        _termkit_eza --tree --level=2 --group-directories-first -I .git $argv
     else if type -q tree
         tree -L 2 -I .git $argv
     else
