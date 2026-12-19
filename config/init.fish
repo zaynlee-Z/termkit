@@ -91,7 +91,10 @@ function _termkit_source_cached --argument-names name bin_path
     source "$cache_file"
 end
 
-# 6. Modern CLI integrations (fzf, zoxide)
+# 6. Modern CLI integrations (fzf, zoxide, delta)
+if type -q delta; and not set -q GIT_PAGER
+    set -gx GIT_PAGER "delta"
+end
 if type -q rg; and not set -q FZF_DEFAULT_COMMAND
     set -gx FZF_DEFAULT_COMMAND "rg --files --hidden -g '!.git'"
     set -gx FZF_CTRL_T_COMMAND "$FZF_DEFAULT_COMMAND"

@@ -143,7 +143,7 @@ function ports --description "List listening TCP ports"
     end
 end
 
-# --- Read-Only Git Inspection (gst, gd, gds, glog) ---
+# --- Git Inspection & TUI (gst, gd, gds, glog, lg) ---
 function gst --wraps="git status" --description "git status -sb"
     git status -sb $argv
 end
@@ -158,6 +158,14 @@ end
 
 function glog --wraps="git log" --description "Compact 20-commit graph log"
     git log --oneline --graph --decorate -n 20 $argv
+end
+
+function lg --wraps="lazygit" --description "Interactive Git TUI (lazygit)"
+    if not type -q lazygit
+        echo "lazygit is not installed. Run 'termkit update --full' or install lazygit." >&2
+        return 1
+    end
+    lazygit $argv
 end
 
 # --- Standard TermKit CLI (termkit --help [-cn] | status | mode | refresh | --version) ---
@@ -188,11 +196,13 @@ function _termkit_help_cn
     echo "    mkcd <目录>        创建目录并立即进入"
     echo "    ff <关键词>        按文件名快速递归查找          (rg -> find)"
     echo "    ports              查看本机监听 TCP 端口         (lsof / ss / netstat)"
+    echo "    btm / jq           系统性能监控 TUI / JSON 处理  (bottom / jq)"
     echo ""
-    echo "  Git（仅只读查询）"
+    echo "  Git（只读查询 + TUI）"
     echo "    gst                git status -sb"
-    echo "    gd / gds           git diff / git diff --staged"
+    echo "    gd / gds           git diff / --staged（装 delta 后自动高亮）"
     echo "    glog               紧凑 20 条提交图"
+    echo "    lg                 交互式 Git TUI                (lazygit)"
     echo ""
     echo "卸载与一键还原:"
     echo "  curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install.sh | bash -s -- --uninstall"
@@ -241,11 +251,13 @@ function termkit --description "TermKit CLI help, status, mode switching, and ca
             echo "    mkcd <dir>         Create directory and cd into it"
             echo "    ff <pattern>       Fast filename search (rg -> find)"
             echo "    ports              List listening TCP ports (lsof / ss / netstat)"
+            echo "    btm / jq           System monitor TUI / JSON processor (bottom / jq)"
             echo ""
-            echo "  Git (read-only)"
+            echo "  Git (read-only + TUI)"
             echo "    gst                git status -sb"
-            echo "    gd / gds           git diff / git diff --staged"
+            echo "    gd / gds           git diff / --staged (auto-highlighted by delta)"
             echo "    glog               Compact 20-commit graph log"
+            echo "    lg                 Interactive Git TUI (lazygit)"
             echo ""
             echo "Uninstall / Restore:"
             echo "  curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install.sh | bash -s -- --uninstall"
@@ -267,7 +279,7 @@ function termkit --description "TermKit CLI help, status, mode switching, and ca
             echo "  Mode     : $mode"
             echo "  Config   : $active_cfg"
             set -l line ""
-            for t in starship fzf zoxide eza bat rg yazi
+            for t in starship fzf zoxide eza bat rg yazi lazygit delta btm jq
                 if type -q $t
                     set line "$line $t:ok"
                 else if test "$t" = "bat"; and type -q batcat

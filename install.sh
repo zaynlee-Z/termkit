@@ -18,6 +18,10 @@ VER_EZA="0.20.14"
 VER_BAT="0.24.0"
 VER_RIPGREP="14.1.1"
 VER_YAZI="25.5.31"
+VER_LAZYGIT="0.44.1"
+VER_DELTA="0.18.2"
+VER_BOTTOM="0.10.2"
+VER_JQ="1.7.1"
 VER_ZSH_AS="v0.7.1"
 VER_ZSH_SH="0.8.0"
 
@@ -34,6 +38,7 @@ NO_TOOLS=0
 NO_ZSH_PLUGINS=0
 NO_BREW=0
 CHECK_MODE=0
+SKIP_TOOLS="${TERMKIT_SKIP:-}"
 TARGET_SHELL="auto"
 
 STAMP="$(date +%Y%m%d-%H%M%S)"
@@ -51,19 +56,20 @@ DISABLED_TOTAL=0
 
 usage() {
   cat <<'EOF'
-TermKit — Lightweight cross-platform terminal kit (Starship + 6 CLI tools + 15 shortcuts)
+TermKit — Lightweight cross-platform terminal kit (Starship + 10 CLI tools + 16 shortcuts)
 
 Usage: install.sh [options]
 
 Tiers:
-  --full              (Default) Starship + Zsh plugins + fzf, zoxide, eza, bat, rg, yazi
-  --standard          Starship + Zsh plugins + fzf, zoxide (uses eza/bat/rg/yazi if present)
+  --full              (Default) Starship + Zsh plugins + fzf, zoxide, eza, bat, rg, yazi, lazygit, delta, btm, jq
+  --standard          Starship + Zsh plugins + fzf, zoxide (auto-uses other tools if installed)
   --minimal           Bare VPS mode: Starship + shell ergonomics + aliases only (0 extra tools)
 
 Options:
   --check, --preview  Read-only diagnostic & live prompt preview (changes nothing)
   --plain, --ascii    Force pure-ASCII config (no icons / no Nerd Font) everywhere
-  --no-tools          Skip installing optional CLI tools (fzf, zoxide, eza, bat, rg, yazi)
+  --skip <list>       Skip specific tools (comma-separated, e.g. --skip yazi,lazygit,btm,jq)
+  --no-tools          Skip installing all optional CLI tools
   --no-zsh-plugins    Skip installing zsh-autosuggestions & zsh-syntax-highlighting
   --no-brew           Skip auto-installing Homebrew on macOS when missing
   --no-install        Skip all binary & plugin downloads (deploy configs & hooks only)
@@ -75,6 +81,7 @@ Environment:
   TERMKIT_REPO        Override GitHub repo (default: zaynlee-Z/termkit)
   TERMKIT_BRANCH      Override branch (default: main)
   TERMKIT_PLAIN=1     Same as --plain
+  TERMKIT_SKIP=...    Same as --skip (e.g. TERMKIT_SKIP=yazi,btm)
 
 Quick restore anytime:
   curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install.sh | bash -s -- --uninstall
@@ -83,19 +90,20 @@ EOF
 
 usage_cn() {
   cat <<'EOF'
-TermKit — 轻量跨平台终端提效工具箱（Starship + 6 个 CLI 工具 + 15 个快捷命令）
+TermKit — 轻量跨平台终端提效工具箱（Starship + 10 个 CLI 工具 + 16 个快捷命令）
 
 用法: install.sh [参数]
 
 安装档位:
-  --full              (默认) Starship + Zsh 插件 + fzf, zoxide, eza, bat, rg, yazi
-  --standard          Starship + Zsh 插件 + fzf, zoxide（已有 eza/bat/rg/yazi 自动启用）
+  --full              (默认) Starship + Zsh 插件 + fzf, zoxide, eza, bat, rg, yazi, lazygit, delta, btm, jq
+  --standard          Starship + Zsh 插件 + fzf, zoxide（已有其余工具自动启用）
   --minimal           极简 VPS 模式：仅 Starship + 零依赖手感 + 原生降级快捷命令
 
 常用参数:
   --check, --preview  只读诊断与效果预览（不修改任何文件）
   --plain, --ascii    全终端强制纯 ASCII 无图标配置
-  --no-tools          跳过安装 6 个可选 CLI 工具（fzf, zoxide, eza, bat, rg, yazi）
+  --skip <列表>       过滤跳过指定工具（逗号分隔，如 --skip yazi,lazygit,btm,jq）
+  --no-tools          跳过安装全部可选 CLI 工具
   --no-zsh-plugins    跳过安装 Zsh 自动建议与语法高亮插件
   --no-brew           macOS 下不自动安装 Homebrew
   --no-install        不下载任何二进制与插件，仅更新配置与 Hook
@@ -137,6 +145,18 @@ while [[ $# -gt 0 ]]; do
     --no-tools)
       NO_TOOLS=1
       shift
+      ;;
+    --skip)
+      if [[ $# -lt 2 ]]; then
+        echo "Error: --skip requires a comma-separated list (e.g. --skip yazi,btm)" >&2
+        exit 1
+      fi
+      if [[ -n "$SKIP_TOOLS" ]]; then
+        SKIP_TOOLS="${SKIP_TOOLS},$2"
+      else
+        SKIP_TOOLS="$2"
+      fi
+      shift 2
       ;;
     --no-zsh-plugins)
       NO_ZSH_PLUGINS=1
@@ -502,7 +522,7 @@ run_check_preview() {
   fi
 
   local tool status_line=""
-  for tool in fzf zoxide eza bat rg yazi; do
+  for tool in fzf zoxide eza bat rg yazi lazygit delta btm jq; do
     if command -v "$tool" >/dev/null 2>&1; then
       status_line="${status_line} ${tool}:ok"
     elif [[ "$tool" == "bat" ]] && command -v batcat >/dev/null 2>&1; then
@@ -744,8 +764,52 @@ install_zip_binary() {
   chmod 755 "$INSTALL_BIN_DIR/$bin_name"
 }
 
+install_raw_binary() {
+  local tool_label="$1"
+  local bin_name="$2"
+  local url="$3"
+
+  mkdir -p "$INSTALL_BIN_DIR"
+  echo "Installing ${tool_label} -> ${INSTALL_BIN_DIR}/${bin_name}..."
+  if ! download_to "$url" "$INSTALL_BIN_DIR/$bin_name"; then
+    echo "Warning: failed to download ${tool_label} (optional tool skipped)." >&2
+    rm -f "$INSTALL_BIN_DIR/$bin_name"
+    return 0
+  fi
+  chmod 755 "$INSTALL_BIN_DIR/$bin_name"
+}
+
+is_tool_skipped() {
+  local tool="$1"
+  [[ -z "$SKIP_TOOLS" ]] && return 1
+  local item norm
+  local old_ifs="$IFS"
+  IFS=','
+  for item in $SKIP_TOOLS; do
+    IFS="$old_ifs"
+    item="$(printf '%s' "$item" | tr '[:upper:]' '[:lower:]' | tr -d ' ')"
+    case "$item" in
+      rg) norm="ripgrep" ;;
+      btm) norm="bottom" ;;
+      git-delta) norm="delta" ;;
+      lg) norm="lazygit" ;;
+      *) norm="$item" ;;
+    esac
+    if [[ "$norm" == "$tool" ]]; then
+      return 0
+    fi
+  done
+  IFS="$old_ifs"
+  return 1
+}
+
 install_single_tool() {
   local tool="$1"
+
+  if is_tool_skipped "$tool"; then
+    echo "Skipped (via --skip): $tool"
+    return 0
+  fi
 
   # Skip if already installed
   case "$tool" in
@@ -756,6 +820,11 @@ install_single_tool() {
       ;;
     ripgrep)
       if command -v rg >/dev/null 2>&1; then
+        return 0
+      fi
+      ;;
+    bottom)
+      if command -v btm >/dev/null 2>&1; then
         return 0
       fi
       ;;
@@ -770,10 +839,12 @@ install_single_tool() {
     return 0
   fi
 
-  # macOS with Homebrew: cleanest universal path (covers arm64 eza/bat too)
+  # macOS with Homebrew: cleanest universal path
   if [[ "$IS_MACOS" -eq 1 ]] && command -v brew >/dev/null 2>&1; then
-    echo "Installing $tool via Homebrew..."
-    brew install "$tool" || echo "Warning: brew install $tool failed (fallback will be used)." >&2
+    local brew_pkg="$tool"
+    [[ "$tool" == "delta" ]] && brew_pkg="git-delta"
+    echo "Installing $brew_pkg via Homebrew..."
+    brew install "$brew_pkg" || echo "Warning: brew install $brew_pkg failed (fallback will be used)." >&2
     return 0
   fi
 
@@ -782,7 +853,10 @@ install_single_tool() {
     return 0
   fi
 
-  local url="" bin_name="$tool"
+  local url="" bin_name="$tool" kind="tar"
+  local arch_lg="x86_64"
+  [[ "$ARCH_GO" == "arm64" ]] && arch_lg="arm64"
+
   if [[ "$IS_LINUX" -eq 1 ]]; then
     case "$tool" in
       fzf)
@@ -814,7 +888,26 @@ install_single_tool() {
         fi
         ;;
       yazi)
+        kind="zip"
         url="https://github.com/sxyazi/yazi/releases/download/v${VER_YAZI}/yazi-${ARCH_RUST}-unknown-linux-musl.zip"
+        ;;
+      lazygit)
+        url="https://github.com/jesseduffield/lazygit/releases/download/v${VER_LAZYGIT}/lazygit_${VER_LAZYGIT}_Linux_${arch_lg}.tar.gz"
+        ;;
+      delta)
+        if [[ "$ARCH_RUST" == "x86_64" ]]; then
+          url="https://github.com/dandavison/delta/releases/download/${VER_DELTA}/delta-${VER_DELTA}-x86_64-unknown-linux-musl.tar.gz"
+        else
+          url="https://github.com/dandavison/delta/releases/download/${VER_DELTA}/delta-${VER_DELTA}-aarch64-unknown-linux-gnu.tar.gz"
+        fi
+        ;;
+      bottom)
+        bin_name="btm"
+        url="https://github.com/ClementTsang/bottom/releases/download/${VER_BOTTOM}/bottom_${ARCH_RUST}-unknown-linux-musl.tar.gz"
+        ;;
+      jq)
+        kind="raw"
+        url="https://github.com/jqlang/jq/releases/download/jq-${VER_JQ}/jq-linux-${ARCH_GO}"
         ;;
     esac
   elif [[ "$IS_MACOS" -eq 1 ]]; then
@@ -830,7 +923,22 @@ install_single_tool() {
         url="https://github.com/BurntSushi/ripgrep/releases/download/${VER_RIPGREP}/ripgrep-${VER_RIPGREP}-${ARCH_RUST}-apple-darwin.tar.gz"
         ;;
       yazi)
+        kind="zip"
         url="https://github.com/sxyazi/yazi/releases/download/v${VER_YAZI}/yazi-${ARCH_RUST}-apple-darwin.zip"
+        ;;
+      lazygit)
+        url="https://github.com/jesseduffield/lazygit/releases/download/v${VER_LAZYGIT}/lazygit_${VER_LAZYGIT}_Darwin_${arch_lg}.tar.gz"
+        ;;
+      delta)
+        url="https://github.com/dandavison/delta/releases/download/${VER_DELTA}/delta-${VER_DELTA}-${ARCH_RUST}-apple-darwin.tar.gz"
+        ;;
+      bottom)
+        bin_name="btm"
+        url="https://github.com/ClementTsang/bottom/releases/download/${VER_BOTTOM}/bottom_${ARCH_RUST}-apple-darwin.tar.gz"
+        ;;
+      jq)
+        kind="raw"
+        url="https://github.com/jqlang/jq/releases/download/jq-${VER_JQ}/jq-macos-${ARCH_GO}"
         ;;
       bat)
         if [[ "$ARCH_RUST" == "x86_64" ]]; then
@@ -848,8 +956,9 @@ install_single_tool() {
   fi
 
   if [[ -n "$url" ]]; then
-    case "$url" in
-      *.zip) install_zip_binary "$tool" "$bin_name" "$url" ;;
+    case "$kind" in
+      zip) install_zip_binary "$tool" "$bin_name" "$url" ;;
+      raw) install_raw_binary "$tool" "$bin_name" "$url" ;;
       *) install_tarball_binary "$tool" "$bin_name" "$url" ;;
     esac
   fi
@@ -858,7 +967,7 @@ install_single_tool() {
 install_cli_tools() {
   local tools=""
   case "$TIER" in
-    full) tools="fzf zoxide eza bat ripgrep yazi" ;;
+    full) tools="fzf zoxide eza bat ripgrep yazi lazygit delta bottom jq" ;;
     standard) tools="fzf zoxide" ;;
     minimal) return 0 ;;
   esac

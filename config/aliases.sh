@@ -3,7 +3,7 @@
 
 # Clear any pre-existing aliases (e.g. Ubuntu/Debian default `alias ll='ls -alF'` or OMZ `gst`)
 # before defining functions, otherwise Bash/Zsh expands the alias and throws a syntax error on `name() {`.
-for _tk_fn in l ll la lt bcat y mkcd ff ports gst gd gds glog termkit; do
+for _tk_fn in l ll la lt bcat y lg mkcd ff ports gst gd gds glog termkit; do
   unalias "$_tk_fn" 2>/dev/null || true
 done
 unset _tk_fn
@@ -141,11 +141,18 @@ ports() {
   fi
 }
 
-# --- Read-Only Git Inspection (gst, gd, gds, glog) ---
+# --- Git Inspection & TUI (gst, gd, gds, glog, lg) ---
 gst() { git status -sb "$@"; }
 gd() { git diff "$@"; }
 gds() { git diff --staged "$@"; }
 glog() { git log --oneline --graph --decorate -n 20 "$@"; }
+lg() {
+  if ! command -v lazygit >/dev/null 2>&1; then
+    echo "lazygit is not installed. Run 'termkit update --full' or install lazygit." >&2
+    return 1
+  fi
+  lazygit "$@"
+}
 
 # --- Standard TermKit CLI (termkit --help [-cn] | status | mode | refresh | --version) ---
 _termkit_help_cn() {
@@ -176,11 +183,13 @@ TermKit v2.0 — 轻量跨平台终端提效工具箱（系统原语 ls/cat/cd/r
     mkcd <目录>        创建目录并立即进入
     ff <关键词>        按文件名快速递归查找          (rg -> find)
     ports              查看本机监听 TCP 端口         (lsof / ss / netstat)
+    btm / jq           系统性能监控 TUI / JSON 处理  (bottom / jq)
 
-  Git（仅只读查询）
+  Git（只读查询 + TUI）
     gst                git status -sb
-    gd / gds           git diff / git diff --staged
+    gd / gds           git diff / --staged（装 delta 后自动高亮）
     glog               紧凑 20 条提交图
+    lg                 交互式 Git TUI                (lazygit)
 
 卸载与一键还原:
   curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install.sh | bash -s -- --uninstall
@@ -225,11 +234,13 @@ Shortcuts:
     mkcd <dir>         Create directory and cd into it
     ff <pattern>       Fast filename search (rg -> find)
     ports              List listening TCP ports (lsof / ss / netstat)
+    btm / jq           System monitor TUI / JSON processor (bottom / jq)
 
-  Git (read-only)
+  Git (read-only + TUI)
     gst                git status -sb
-    gd / gds           git diff / git diff --staged
+    gd / gds           git diff / --staged (auto-highlighted by delta)
     glog               Compact 20-commit graph log
+    lg                 Interactive Git TUI (lazygit)
 
 Uninstall / Restore:
   curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install.sh | bash -s -- --uninstall
@@ -251,7 +262,7 @@ EOF
       echo "  Mode     : $mode"
       echo "  Config   : $active_cfg"
       local t line=""
-      for t in starship fzf zoxide eza bat rg yazi; do
+      for t in starship fzf zoxide eza bat rg yazi lazygit delta btm jq; do
         if command -v "$t" >/dev/null 2>&1; then
           line="${line} ${t}:ok"
         elif [ "$t" = "bat" ] && command -v batcat >/dev/null 2>&1; then

@@ -7,6 +7,7 @@ param(
     [switch]$SkipWsl,
     [switch]$InitWsl,
     [switch]$Plain,
+    [string[]]$Skip,
     [switch]$NoTools,
     [switch]$NoPkgMgr,
     [switch]$NoInstall,
@@ -20,6 +21,24 @@ $defaultRepo = if ($env:TERMKIT_REPO) { $env:TERMKIT_REPO } else { "zaynlee-Z/te
 $defaultBranch = if ($env:TERMKIT_BRANCH) { $env:TERMKIT_BRANCH } else { "main" }
 if ($env:TERMKIT_PLAIN -eq "1") { $Plain = $true }
 if ($env:TERMKIT_TIER -in @("Full", "Standard", "Minimal")) { $Tier = $env:TERMKIT_TIER }
+
+$skipSet = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+$rawSkip = @()
+if ($Skip) { $rawSkip += $Skip }
+if ($env:TERMKIT_SKIP) { $rawSkip += ($env:TERMKIT_SKIP -split ',') }
+foreach ($s in $rawSkip) {
+    foreach ($part in ($s -split ',')) {
+        $norm = $part.Trim().ToLowerInvariant()
+        if (-not $norm) { continue }
+        switch ($norm) {
+            "rg"        { $norm = "ripgrep" }
+            "btm"       { $norm = "bottom" }
+            "git-delta" { $norm = "delta" }
+            "lg"        { $norm = "lazygit" }
+        }
+        [void]$skipSet.Add($norm)
+    }
+}
 
 $markerStart = "# >>> termkit-starship >>>"
 $markerEnd = "# <<< termkit-starship <<<"
@@ -236,7 +255,11 @@ function Ensure-WindowsPackageManager {
     }
 }
 
-function Install-WinPackage([string]$ExeName, [string]$WingetId, [string]$ScoopPkg) {
+function Install-WinPackage([string]$ToolKey, [string]$ExeName, [string]$WingetId, [string]$ScoopPkg, [string]$ScoopBucket = "") {
+    if ($ToolKey -and $skipSet.Contains($ToolKey)) {
+        Write-Host "Skipped (via -Skip): $ToolKey"
+        return
+    }
     if (Get-Command $ExeName -ErrorAction SilentlyContinue) { return }
     if ($env:LOCALAPPDATA -and (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Links\$ExeName"))) { return }
     if ($env:USERPROFILE -and (Test-Path -LiteralPath (Join-Path $env:USERPROFILE "scoop\shims\$ExeName"))) { return }
@@ -250,6 +273,9 @@ function Install-WinPackage([string]$ExeName, [string]$WingetId, [string]$ScoopP
     }
 
     if (-not $installed -and (Get-Command scoop -ErrorAction SilentlyContinue)) {
+        if ($ScoopBucket) {
+            & scoop bucket add $ScoopBucket 2>$null | Out-Null
+        }
         Write-Host "Installing $ScoopPkg via scoop..."
         & scoop install $ScoopPkg
         if ($LASTEXITCODE -eq 0) { $installed = $true }
@@ -292,17 +318,21 @@ try {
     # 1. Ensure package manager & install Starship + optional CLI tools by tier
     if (-not $NoInstall) {
         Ensure-WindowsPackageManager
-        Install-WinPackage "starship.exe" "Starship.Starship" "starship"
+        Install-WinPackage "" "starship.exe" "Starship.Starship" "starship"
         if (-not $NoTools) {
             if ($Tier -in @("Full", "Standard")) {
-                Install-WinPackage "fzf.exe" "junegunn.fzf" "fzf"
-                Install-WinPackage "zoxide.exe" "ajeetdsouza.zoxide" "zoxide"
+                Install-WinPackage "fzf" "fzf.exe" "junegunn.fzf" "fzf"
+                Install-WinPackage "zoxide" "zoxide.exe" "ajeetdsouza.zoxide" "zoxide"
             }
             if ($Tier -eq "Full") {
-                Install-WinPackage "eza.exe" "eza-community.eza" "eza"
-                Install-WinPackage "bat.exe" "sharkdp.bat" "bat"
-                Install-WinPackage "rg.exe" "BurntSushi.ripgrep.MSVC" "ripgrep"
-                Install-WinPackage "yazi.exe" "sxyazi.yazi" "yazi"
+                Install-WinPackage "eza" "eza.exe" "eza-community.eza" "eza"
+                Install-WinPackage "bat" "bat.exe" "sharkdp.bat" "bat"
+                Install-WinPackage "ripgrep" "rg.exe" "BurntSushi.ripgrep.MSVC" "ripgrep"
+                Install-WinPackage "yazi" "yazi.exe" "sxyazi.yazi" "yazi"
+                Install-WinPackage "lazygit" "lazygit.exe" "JesseDuffield.lazygit" "extras/lazygit" "extras"
+                Install-WinPackage "delta" "delta.exe" "dandavison.delta" "delta"
+                Install-WinPackage "bottom" "btm.exe" "Clement.bottom" "bottom"
+                Install-WinPackage "jq" "jq.exe" "jqlang.jq" "jq"
             }
         }
     }

@@ -113,11 +113,18 @@ function ports {
     }
 }
 
-# --- Read-Only Git Inspection (gst, gd, gds, glog) ---
+# --- Git Inspection & TUI (gst, gd, gds, glog, lg) ---
 function gst { & git status -sb @args }
 function gd { & git diff @args }
 function gds { & git diff --staged @args }
 function glog { & git log --oneline --graph --decorate -n 20 @args }
+function lg {
+    if (-not (Get-Command lazygit.exe -ErrorAction SilentlyContinue)) {
+        Write-Warning "lazygit is not installed. Run 'termkit update -Full' or install lazygit."
+        return
+    }
+    & lazygit.exe @args
+}
 
 # --- Standard TermKit CLI (termkit --help [-cn] | status | mode | refresh | --version) ---
 function _TermKit-HelpCn {
@@ -148,11 +155,13 @@ TermKit v2.0 - 轻量跨平台终端提效工具箱（系统原语 ls/cat/cd/rm/
     mkcd <目录>        创建目录并立即进入
     ff <关键词>        按文件名快速递归查找          (rg -> Get-ChildItem -Recurse)
     ports              查看本机监听 TCP 端口         (Get-NetTCPConnection / netstat)
+    btm / jq           系统性能监控 TUI / JSON 处理  (bottom / jq)
 
-  Git（仅只读查询）
+  Git（只读查询 + TUI）
     gst                git status -sb
-    gd / gds           git diff / git diff --staged
+    gd / gds           git diff / --staged（装 delta 后自动高亮）
     glog               紧凑 20 条提交图
+    lg                 交互式 Git TUI                (lazygit)
 
 卸载与一键还原:
   .\install-windows.ps1 -Uninstall
@@ -200,11 +209,13 @@ Shortcuts:
     mkcd <dir>         Create directory and cd into it
     ff <pattern>       Fast filename search (rg -> Get-ChildItem -Recurse)
     ports              List listening TCP ports (Get-NetTCPConnection / netstat)
+    btm / jq           System monitor TUI / JSON processor (bottom / jq)
 
-  Git (read-only)
+  Git (read-only + TUI)
     gst                git status -sb
-    gd / gds           git diff / git diff --staged
+    gd / gds           git diff / --staged (auto-highlighted by delta)
     glog               Compact 20-commit graph log
+    lg                 Interactive Git TUI (lazygit)
 
 Uninstall / Restore:
   .\install-windows.ps1 -Uninstall
@@ -228,7 +239,11 @@ Uninstall / Restore:
                     @("eza", "eza.exe"),
                     @("bat", "bat.exe"),
                     @("rg", "rg.exe"),
-                    @("yazi", "yazi.exe")
+                    @("yazi", "yazi.exe"),
+                    @("lazygit", "lazygit.exe"),
+                    @("delta", "delta.exe"),
+                    @("btm", "btm.exe"),
+                    @("jq", "jq.exe")
                 )) {
                 $ok = if (Get-Command $pair[1] -ErrorAction SilentlyContinue) { "ok" } else { "fallback" }
                 $parts += "$($pair[0]):$ok"

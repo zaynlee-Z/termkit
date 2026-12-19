@@ -115,7 +115,10 @@ _tk_source_cached() {
   . "$cache_file"
 }
 
-# 7. Modern CLI integrations (fzf requires Bash 4+, zoxide works on 3.2+)
+# 7. Modern CLI integrations (fzf requires Bash 4+, zoxide & delta work on 3.2+)
+if command -v delta >/dev/null 2>&1 && [ -z "${GIT_PAGER:-}" ]; then
+  export GIT_PAGER="delta"
+fi
 if command -v rg >/dev/null 2>&1 && [ -z "${FZF_DEFAULT_COMMAND:-}" ]; then
   export FZF_DEFAULT_COMMAND="rg --files --hidden -g '!.git'"
   export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"

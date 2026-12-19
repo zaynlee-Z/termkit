@@ -121,7 +121,10 @@ if (Get-Module -Name PSReadLine) {
     catch {}
 }
 
-# 4. Modern CLI integration (zoxide)
+# 4. Modern CLI integrations (zoxide, delta)
+if (-not $env:GIT_PAGER -and (_TermKit-FindBin "delta.exe")) {
+    $env:GIT_PAGER = "delta"
+}
 $zoxBin = _TermKit-FindBin "zoxide.exe"
 if ($zoxBin) {
     _TermKit-InvokeCached -Name "zoxide" -BinPath $zoxBin -InitArgs @("init", "powershell")
