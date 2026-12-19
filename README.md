@@ -22,17 +22,17 @@
 
 ```bash
 # 1. 可选：先做只读诊断与效果预览（不改动任何文件）
-curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install.sh | bash -s -- --check
+curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install.sh | bash -s -- --check
 
 # 2. 一键全套安装 / 替换（默认 --full）
-curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install.sh | bash
 ```
 
 #### Windows（PowerShell 7 或自带 PowerShell 5.1）
 
 ```powershell
 # 一键全套安装 / 替换（默认 Full；自动配置 pwsh 7、PS 5.1、VS Code 并备份同步 WSL）
-irm https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install-windows.ps1 | iex
+irm https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install-windows.ps1 | iex
 ```
 
 > 装完重开终端，输入 **`termkit --help`** 随时查阅速查表（或 **`termkit status`** 查看工具状态）。
@@ -97,7 +97,7 @@ irm https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install-windows.p
 
 ```bash
 # macOS / Linux / WSL
-curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install.sh | bash -s -- --uninstall
+curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install.sh | bash -s -- --uninstall
 ```
 
 ```powershell
@@ -125,17 +125,17 @@ A lightweight, stable, cross-platform one-click terminal productivity kit for **
 
 ```bash
 # 1. Optional: read-only diagnostic & live prompt preview (changes nothing)
-curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install.sh | bash -s -- --check
+curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install.sh | bash -s -- --check
 
 # 2. One-click full install / replace (default: --full)
-curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install.sh | bash
 ```
 
 #### Windows (PowerShell 7 or built-in Windows PowerShell 5.1)
 
 ```powershell
 # One-click full install / replace (default: Full; configures pwsh 7, PS 5.1, VS Code & backs up/syncs WSL)
-irm https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install-windows.ps1 | iex
+irm https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install-windows.ps1 | iex
 ```
 
 > Reopen your terminal and run **`termkit --help`** anytime for the cheat sheet (or **`termkit status`** to inspect active mode & tools).
@@ -200,7 +200,7 @@ Every modified file is automatically backed up as `*.bak-<timestamp>`. To uninst
 
 ```bash
 # macOS / Linux / WSL
-curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install.sh | bash -s -- --uninstall
+curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install.sh | bash -s -- --uninstall
 ```
 
 ```powershell

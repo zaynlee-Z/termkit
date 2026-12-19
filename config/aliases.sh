@@ -140,7 +140,7 @@ Shortcuts:
     glog               Compact 20-commit graph log
 
 Uninstall / Restore:
-  curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install.sh | bash -s -- --uninstall
+  curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install.sh | bash -s -- --uninstall
 EOF
       ;;
     -v|--version|version)

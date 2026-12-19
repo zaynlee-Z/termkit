@@ -161,7 +161,7 @@ function termkit --description "TermKit CLI help, status, and cache management"
             echo "    glog               Compact 20-commit graph log"
             echo ""
             echo "Uninstall / Restore:"
-            echo "  curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install.sh | bash -s -- --uninstall"
+            echo "  curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install.sh | bash -s -- --uninstall"
         case -v --version version
             echo "termkit 2.0.0"
         case status

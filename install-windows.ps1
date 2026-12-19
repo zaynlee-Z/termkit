@@ -17,7 +17,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 $defaultRepo = if ($env:TERMKIT_REPO) { $env:TERMKIT_REPO } else { "zaynlee-Z/termkit" }
-$defaultBranch = if ($env:TERMKIT_BRANCH) { $env:TERMKIT_BRANCH } else { "master" }
+$defaultBranch = if ($env:TERMKIT_BRANCH) { $env:TERMKIT_BRANCH } else { "main" }
 if ($env:TERMKIT_PLAIN -eq "1") { $Plain = $true }
 if ($env:TERMKIT_TIER -in @("Full", "Standard", "Minimal")) { $Tier = $env:TERMKIT_TIER }
 

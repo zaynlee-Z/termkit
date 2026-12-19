@@ -5,11 +5,11 @@ set -euo pipefail
 # Supports macOS, Linux, WSL, and Git Bash (Bash 3.2+ compatible, zero root required).
 #
 # Quick start:
-#   curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install.sh | bash
-#   curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install.sh | bash -s -- --check
+#   curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install.sh | bash -s -- --check
 
 DEFAULT_REPO="${TERMKIT_REPO:-zaynlee-Z/termkit}"
-DEFAULT_BRANCH="${TERMKIT_BRANCH:-master}"
+DEFAULT_BRANCH="${TERMKIT_BRANCH:-main}"
 
 # Pinned stable versions (reproducible, zero bleeding-edge churn)
 VER_FZF="0.56.3"
@@ -72,11 +72,11 @@ Options:
 
 Environment:
   TERMKIT_REPO        Override GitHub repo (default: zaynlee-Z/termkit)
-  TERMKIT_BRANCH      Override branch (default: master)
+  TERMKIT_BRANCH      Override branch (default: main)
   TERMKIT_PLAIN=1     Same as --plain
 
 Quick restore anytime:
-  curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install.sh | bash -s -- --uninstall
+  curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install.sh | bash -s -- --uninstall
 EOF
 }
 
