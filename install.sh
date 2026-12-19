@@ -213,9 +213,9 @@ download_to() {
   local dest="$2"
   mkdir -p "$(dirname -- "$dest")"
   if command -v curl >/dev/null 2>&1; then
-    curl -fsSL "$url" -o "$dest"
+    curl -fsSL --retry 3 --retry-delay 1 --connect-timeout 10 "$url" -o "$dest"
   elif command -v wget >/dev/null 2>&1; then
-    wget -qO "$dest" "$url"
+    wget -q --tries=3 --timeout=10 -O "$dest" "$url"
   else
     echo "Error: curl or wget is required." >&2
     return 1

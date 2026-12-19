@@ -394,7 +394,7 @@ chmod 644 "`$cfg_file" "`$cfg_dir/starship.plain.toml"
 command -v starship >/dev/null 2>&1 || [ -x "`$HOME/.local/bin/starship" ] || echo "__STARSHIP_MISSING__"
 "@
                 $wslCmd = $wslCmd -replace "`r`n", "`n"
-                $wslOut = & wsl.exe -d $distro -- sh -c $wslCmd 2>&1
+                $wslOut = & wsl.exe -d $distro -e /bin/sh -c $wslCmd 2>&1
                 if ($LASTEXITCODE -ne 0) {
                     Write-Warning "Failed to update WSL distro '$distro': $wslOut"
                 }
@@ -405,11 +405,11 @@ command -v starship >/dev/null 2>&1 || [ -x "`$HOME/.local/bin/starship" ] || ec
                         $plainArg = if ($Plain) { "--plain" } else { "" }
                         Write-Host "Running TermKit installer inside WSL '$distro'..."
                         if ($PSScriptRoot -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot "install.sh"))) {
-                            $wslRepoDir = (& wsl.exe -d $distro -- wslpath -a ($PSScriptRoot -replace '\\', '/')).Trim()
-                            & wsl.exe -d $distro -- bash -lc "cd '$wslRepoDir' && bash ./install.sh $tierFlag $plainArg"
+                            $wslRepoDir = (& wsl.exe -d $distro -e wslpath -a ($PSScriptRoot -replace '\\', '/')).Trim()
+                            & wsl.exe -d $distro -e /bin/bash -lc "cd '$wslRepoDir' && bash ./install.sh $tierFlag $plainArg"
                         }
                         else {
-                            & wsl.exe -d $distro -- bash -lc "curl -fsSL https://raw.githubusercontent.com/$defaultRepo/$defaultBranch/install.sh | bash -s -- $tierFlag $plainArg"
+                            & wsl.exe -d $distro -e /bin/bash -lc "curl -fsSL https://raw.githubusercontent.com/$defaultRepo/$defaultBranch/install.sh | bash -s -- $tierFlag $plainArg"
                         }
                     }
                     elseif ($wslOut -match "__STARSHIP_MISSING__") {
