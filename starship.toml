@@ -1,0 +1,92 @@
+"$schema" = "https://starship.rs/config-schema.json"
+
+add_newline = false
+command_timeout = 1000
+scan_timeout = 30
+
+format = "$username$directory$git_branch$git_status$python$nodejs$java$rust$golang$conda$time$cmd_duration\n$character"
+
+[username]
+show_always = true
+style_user = "yellow bold"
+style_root = "red bold"
+format = "[ $user]($style)  "
+
+[directory]
+style = "cyan bold"
+format = "[ $path]($style)  "
+truncation_length = 3
+truncation_symbol = ".../"
+read_only = " ro"
+
+[git_branch]
+symbol = ""
+style = "bold purple"
+format = "[ $branch]($style)  "
+truncation_symbol = "..."
+
+[git_status]
+style = "red bold"
+format = "[ $all_status$ahead_behind]($style)  "
+conflicted = "!"
+ahead = "⇡"
+behind = "⇣"
+diverged = "⇕"
+untracked = "?"
+stashed = "$"
+modified = "!"
+staged = "+"
+renamed = "»"
+deleted = "✘"
+
+[python]
+symbol = ""
+style = "yellow bold"
+format = "[ py:$version]($style)  "
+
+[nodejs]
+symbol = ""
+style = "bold green"
+format = "[ node:$version]($style)  "
+
+[java]
+symbol = ""
+style = "red dimmed"
+format = "[ java:$version]($style)  "
+
+[rust]
+symbol = ""
+style = "bold red"
+format = "[ rust:$version]($style)  "
+
+[golang]
+symbol = ""
+style = "bold cyan"
+format = "[ go:$version]($style)  "
+
+[conda]
+symbol = ""
+style = "green bold"
+format = "[ env:$environment]($style)  "
+ignore_base = false
+
+[time]
+disabled = false
+time_format = "%R"
+style = "bold yellow"
+format = "[ $time]($style)  "
+
+[cmd_duration]
+disabled = false
+show_milliseconds = true
+style = "yellow bold"
+format = "[ $duration]($style)  "
+min_time = 2000
+
+[character]
+success_symbol = "[>](bold green)"
+error_symbol = "[>](bold red)"
+vimcmd_symbol = "[<](bold green)"
+vimcmd_visual_symbol = "[<](bold yellow)"
+vimcmd_replace_symbol = "[<](bold purple)"
+vimcmd_replace_one_symbol = "[<](bold purple)"
