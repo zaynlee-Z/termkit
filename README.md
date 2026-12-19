@@ -1,102 +1,202 @@
 # TermKit
 
-一套轻量、稳定、跨平台的终端一键提效工具箱（**macOS / Linux / WSL / Windows PowerShell 7 / Termius / Ghostty / VS Code**）。
-
-- **开箱即用**：Starship 提示符 + 5 个高实用度单文件 CLI 工具 + 13 个高频快捷命令 + Shell 自动补全/高亮（固定稳定版本，无登录刷屏、无联网更新检查）。
-- **绝不破坏系统原语**：`ls`、`cat`、`cd`、`rm`、`grep`、`find` 保持 100% 原生，脚本和 AI 工具发出的命令绝不冲突报错。
-- **终端自动兼容**：Ghostty / Termius 等保留完整图标，**macOS 默认终端（`Apple_Terminal`）**与 Linux 控制台自动切换纯 ASCII，零方框乱码。
-- **冲突自动处理、一键还原**：自动以可逆方式禁用 `p10k` / `oh-my-posh` / `ZSH_THEME` 等冲突提示符（保留其他插件），所有文件自动 `.bak-*` 备份，随时一键还原。
+[中文](#中文) | [English](#english)
 
 ---
 
-## 一键安装
+## 中文
 
-### macOS / Linux / WSL
+一套轻量、稳定、跨平台的终端一键提效工具箱（**macOS / Linux / WSL / Windows PowerShell 7 & 5.1 / Termius / Ghostty / VS Code**），无论是全新裸机还是已有旧配置，都支持**一键替换与一键还原**。
+
+- **全系统开箱即用**：Starship 提示符 + 5 个固定稳定版 CLI 工具（`fzf` / `zoxide` / `eza` / `bat` / `rg`）+ 13 个高频快捷命令 + Shell 自动补全/高亮；无登录刷屏、无联网更新检查。
+- **包管理器自动补齐**：macOS 缺少 Homebrew 时自动安装 Homebrew（`--no-brew` 可跳过）；Windows 缺少 `winget`/`scoop` 时自动免管理员安装 Scoop（`-NoPkgMgr` 可跳过）；Linux 无需 `sudo`，直接将单文件二进制装到 `~/.local/bin`。
+- **绝不破坏系统原语**：`ls`、`cat`、`cd`、`rm`、`grep`、`find` 保持 100% 原生，高危指令与 AI 工具发出的命令绝不冲突报错。
+- **终端自动适配**：Ghostty / Termius / Windows Terminal 保留完整图标，**macOS 默认终端（`Apple_Terminal`）**与 Linux 控制台自动切换纯 ASCII，零方框乱码。
+- **冲突自动禁用、随时一键还原**：自动以可逆方式禁用 `p10k` / `oh-my-posh` / `ZSH_THEME` / 旧版 `starship init`（保留其他插件），所有修改自动 `.bak-*` 备份，随时 `--uninstall` 逐字节还原。
+
+### 快速启动（一键安装）
+
+> Win 与 Unix 仅一键入口命令不同，装好后的 **15 个快捷命令（`ll`/`la`/`lt`/`bcat`/`z`/`mkcd`/`ff`/`ports`/`gst`/`tkhelp` 等）在全平台完全一致**。
+
+#### macOS / Linux / WSL
 
 ```bash
-# 先做只读诊断与效果预览（不修改任何文件）
+# 1. 可选：先做只读诊断与效果预览（不改动任何文件）
 curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install.sh | bash -s -- --check
 
-# 默认一键到位（全套：Starship + Zsh 补全/高亮 + fzf/zoxide/eza/bat/rg）
+# 2. 一键全套安装 / 替换（默认 --full）
 curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install.sh | bash
 ```
 
-### Windows（PowerShell 7 / 5.1）
+#### Windows（PowerShell 7 或自带 PowerShell 5.1）
 
 ```powershell
-# 默认一键到位（通过 winget 或 scoop 自动装齐，缺包自动降级）
+# 一键全套安装 / 替换（默认 Full；自动配置 pwsh 7、PS 5.1、VS Code 并备份同步 WSL）
 irm https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install-windows.ps1 | iex
 ```
 
----
+> 装完重开终端，输入 **`tkhelp`** 即可随时查阅一页速查表。
 
-## 三档模式与常用参数
+### 三档模式与常用参数
 
-默认一键全装；如在无网、无权限或轻量 VPS 上想降级，直接加参数即可（所有工具缺失均自动降级到系统原生命令，零报错）：
+默认一键装齐；在无网、无权限或轻量 VPS 上可加参数降级（任一工具缺失均自动降级到系统原生命令，零报错）：
 
-| 档位 | Unix 参数 | Windows 参数 | 包含内容 | 适用场景 |
+| 档位 | macOS / Linux / WSL | Windows | 包含内容 | 适用场景 |
 | :--- | :--- | :--- | :--- | :--- |
-| **全套（默认）** | `--full` | `-Tier Full` | Starship + Shell 手感/Zsh 插件 + `fzf` `zoxide` `eza` `bat` `rg` + 快捷命令 | 日常主力机（Mac / Win / WSL / Linux） |
-| **标准** | `--standard` | `-Tier Standard` | Starship + Shell 手感/Zsh 插件 + `fzf` `zoxide` + 快捷命令 | 轻量开发环境（已有 `eza/bat/rg` 仍自动启用） |
-| **极简** | `--minimal` | `-Tier Minimal` | 仅 Starship + 零依赖 Shell 手感 + 快捷命令（纯原生降级） | 裸机 VPS / 容器 / Termius 应急服务器 |
-
-其他常用参数：
+| **全套（默认）** | `--full` | `-Tier Full` | Starship + Shell 手感/Zsh 插件 + `fzf` `zoxide` `eza` `bat` `rg` + 快捷命令 | 日常主力机（新机/旧机通用） |
+| **标准** | `--standard` | `-Tier Standard` | Starship + Shell 手感/Zsh 插件 + `fzf` `zoxide` + 快捷命令 | 轻量环境（已有 `eza/bat/rg` 仍自动启用） |
+| **极简** | `--minimal` | `-Tier Minimal` | 仅 Starship + 零依赖 Shell 手感 + 快捷命令（纯原生降级） | 裸机 VPS / 容器 / Termius 应急 |
 
 ```bash
-# Unix (./install.sh 或 curl ... | bash -s -- <参数>)
+# Unix 常用参数（本地 ./install.sh 或 curl ... | bash -s -- <参数>）
 --plain            # 全终端强制纯 ASCII 无图标
---no-tools         # 不安装 5 个可选 CLI 工具（仅装 Starship 与配置）
+--no-tools         # 不安装 5 个可选 CLI 工具
 --no-zsh-plugins   # 不安装 Zsh 自动建议/语法高亮插件
---no-install       # 不下载任何二进制/插件，只部署配置与 Hook
+--no-brew          # macOS 不自动安装 Homebrew
+--no-install       # 不下载任何二进制，只部署配置与 Hook
 --shell zsh        # 只配置指定 Shell（auto | bash | zsh | fish | all）
---uninstall        # 一键卸载并恢复被禁用的旧提示符行
+--uninstall        # 一键卸载并还原被禁用的旧提示符行
 --help             # 查看完整帮助
 ```
 
 ```powershell
-# Windows (.\install-windows.ps1)
+# Windows 常用参数（.\install-windows.ps1）
+-Tier Minimal      # 切换档位：Full (默认) | Standard | Minimal
 -Plain             # 强制纯 ASCII 无图标
--NoTools           # 不安装可选 CLI 工具
+-NoTools           # 不安装 5 个可选 CLI 工具
+-NoPkgMgr          # 不自动补装 Scoop
 -NoInstall         # 只部署配置与 Profile
--WslDistro Ubuntu  # 指定同步到某个 WSL 发行版（-AllWsl 同步全部，-SkipWsl 跳过）
--InitWsl           # 顺便在 WSL 内执行 install.sh
+-WslDistro Ubuntu  # 同步指定 WSL 发行版（-AllWsl 同步全部，-SkipWsl 跳过，-InitWsl 顺便在 WSL 内运行 install.sh）
 -ConfigureGitBash  # 顺便配置 Git Bash
--Uninstall         # 一键卸载并恢复旧 Profile 提示符行
+-Uninstall         # 一键卸载并还原旧 Profile 提示符行
 ```
 
-> **无 root 权限说明**：Linux 非 root 用户自动将二进制安装到 `~/.local/bin`，无需 `sudo`。  
-> **关于 CMD**：Starship 不支持原生 `cmd.exe`，如需在 CMD 中使用请先安装 [Clink](https://chrisant996.github.io/clink/)。
+> **关于 CMD**：Starship 官方不支持原生 `cmd.exe`，如需在 CMD 中使用请先安装 [Clink](https://chrisant996.github.io/clink/)。
 
----
+### 快捷命令速查（终端内运行 `tkhelp` 随时查看）
 
-## 快捷命令速查（终端内输入 `tkhelp` 随时查看）
+> **注意**：`ls` / `cat` / `cd` / `rm` / `grep` / `find` 保持原样未改动；删除仍是原生 `rm -rf`，Git 写操作仍是原生 `git commit` / `git push`。
 
-> **注意事项**：系统原语 `ls` / `cat` / `cd` / `rm` / `grep` / `find` 均未改动；高危删除仍是原生 `rm -rf`，Git 写操作仍是原生 `git commit` / `git push`。
-
-| 分类 | 命令 | 作用 | 无现代工具时的自动降级 |
+| 分类 | 命令 | 作用 | 无现代工具时的降级 |
 | :--- | :--- | :--- | :--- |
-| **查看** | `ll [路径]` | 详情列表（人类可读大小 + Git 状态） | `eza` → 彩色 `ls -lh` / `Get-ChildItem` |
-| | `la [路径]` | 详情列表（含隐藏文件） | `eza` → 彩色 `ls -lAh` / `Get-ChildItem -Force` |
+| **查看** | `ll [路径]` / `la [路径]` | 详情列表 / 含隐藏文件（大小 + Git 状态） | `eza` → 彩色 `ls -lh` / `Get-ChildItem` |
 | | `lt [路径]` | 2 层目录树（防 `node_modules` 刷屏） | `eza` → `tree -L 2` → `find` |
-| | `bcat <文件>` | 语法高亮查看（无行号边框，SSH 复制不串行；加 `-n` 显示行号） | `bat` / `batcat` → `cat` / `Get-Content` |
+| | `bcat <文件>` | 语法高亮查看（无行号边框，方便 SSH 拖选复制；`-n` 显行号） | `bat` / `batcat` → `cat` / `Get-Content` |
 | **导航** | `..` / `...` | 返回上 1 级 / 上 2 级目录 | 原生 `cd` |
-| | `z <关键词>` / `zi` | 智能目录跳转 / `fzf` 交互选择目录 | `zoxide` 未装时静默跳过 |
-| | `Ctrl+R` / `Ctrl+T` | 模糊搜索历史命令 / 模糊选文件 | `fzf` 未装时回退原生搜索 |
-| **实用** | `mkcd <目录>` | 创建目录并立即进入 | 全平台原生 |
-| | `ff <关键词>` | 按文件名快速递归查找 | `rg` → `find` / `Get-ChildItem` |
+| | `z <词>` / `zi` | 智能目录跳转 / `fzf` 交互选目录 | `zoxide` 未装时静默跳过 |
+| | `Ctrl+R` / `Ctrl+T` | 模糊搜历史命令 / 模糊选文件 | `fzf` 未装时回退原生搜索 |
+| **实用** | `mkcd <目录>` | 建目录并立即进入 | 全平台原生 |
+| | `ff <词>` | 按文件名快速递归搜索 | `rg` → `find` / `Get-ChildItem` |
 | | `ports` | 查看本机监听 TCP 端口 | macOS `lsof` / Linux `ss` / Win `Get-NetTCPConnection` |
-| **Git 只读** | `gst` | `git status -sb` | 原生 `git` |
-| | `gd` / `gds` | `git diff` / `git diff --staged` | 原生 `git` |
-| | `glog` | 紧凑提交图（最近 20 条） | 原生 `git` |
-| **帮助** | `tkhelp` | 在终端内直接打印本速查表 | 全平台内置 |
+| **Git 只读** | `gst` / `gd` / `gds` / `glog` | `status -sb` / `diff` / `diff --staged` / 20 条紧凑提交图 | 原生 `git` |
+| **帮助** | `tkhelp` | 打印本速查表 | 全平台内置 |
+
+### 一键卸载与还原
+
+所有改动的配置文件均自动备份为 `*.bak-<时间戳>`；随时一键清理并还原被禁用的旧提示符框架：
+
+```bash
+# macOS / Linux / WSL
+curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install.sh | bash -s -- --uninstall
+```
+
+```powershell
+# Windows
+.\install-windows.ps1 -Uninstall
+```
 
 ---
 
-## 一键恢复与备份
+## English
 
-每次修改配置前都会自动生成时间戳备份（如 `~/.zshrc.bak-20261219-214000`、`~/.config/starship.toml.bak-*`）。
+A lightweight, stable, cross-platform one-click terminal productivity kit for **macOS, Linux, WSL, Windows (PowerShell 7 & 5.1), Termius, Ghostty, and VS Code** — works cleanly on both brand-new machines and existing setups with **one-click replacement and lossless restore**.
 
-如需完全卸载并恢复之前被禁用的第三方提示符框架：
+- **Out-of-the-Box Setup**: Starship prompt + 5 pinned stable CLI tools (`fzf`, `zoxide`, `eza`, `bat`, `ripgrep`) + 13 curated shortcuts + shell autosuggestions/highlighting. Zero login banners, zero network update checks on startup.
+- **Auto Package Manager Bootstrap**: Automatically installs **Homebrew** on macOS when missing (`--no-brew` to skip) and **Scoop** (user-local, no admin required) on Windows when neither `winget` nor `scoop` is present (`-NoPkgMgr` to skip). On non-root Linux, downloads pinned static binaries straight to `~/.local/bin` with zero `sudo`.
+- **System Primitives Untouched**: `ls`, `cat`, `cd`, `rm`, `grep`, and `find` are never shadowed — scripts, destructive commands, and AI-agent commands stay 100% compatible.
+- **Smart Terminal Compatibility**: Full Nerd Font icons on Ghostty / Termius / Windows Terminal, with automatic pure-ASCII fallback on **macOS Terminal.app (`Apple_Terminal`)** and Linux TTY (`TERM=linux`).
+- **Safe Conflict Disabling & One-Click Restore**: Reversibly disables conflicting prompt hooks (`p10k`, `oh-my-posh`, `ZSH_THEME`, legacy `starship init`) while preserving non-prompt plugins, creates timestamped `.bak-*` backups, and restores byte-for-byte on `--uninstall`.
+
+### Quick Start
+
+> Only the one-line bootstrap differs between Unix and Windows — all **15 TermKit commands (`ll`, `la`, `lt`, `bcat`, `z`, `mkcd`, `ff`, `ports`, `gst`, `tkhelp`, etc.) work identically across every OS**.
+
+#### macOS / Linux / WSL
+
+```bash
+# 1. Optional: read-only diagnostic & live prompt preview (changes nothing)
+curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install.sh | bash -s -- --check
+
+# 2. One-click full install / replace (default: --full)
+curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install.sh | bash
+```
+
+#### Windows (PowerShell 7 or built-in Windows PowerShell 5.1)
+
+```powershell
+# One-click full install / replace (default: Full; configures pwsh 7, PS 5.1, VS Code & backs up/syncs WSL)
+irm https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install-windows.ps1 | iex
+```
+
+> Reopen your terminal and run **`tkhelp`** anytime for the built-in 1-page cheat sheet.
+
+### Tiers & Options
+
+Full install is enabled by default; pass a tier or opt-out flag on constrained/offline hosts (missing tools degrade gracefully to native commands with zero errors):
+
+| Tier | macOS / Linux / WSL | Windows | Included | Best For |
+| :--- | :--- | :--- | :--- | :--- |
+| **Full (default)** | `--full` | `-Tier Full` | Starship + shell ergonomics/Zsh plugins + `fzf`, `zoxide`, `eza`, `bat`, `rg` + shortcuts | Daily workstations (fresh or existing) |
+| **Standard** | `--standard` | `-Tier Standard` | Starship + shell ergonomics/Zsh plugins + `fzf`, `zoxide` + shortcuts | Lightweight dev boxes (auto-uses existing `eza/bat/rg`) |
+| **Minimal** | `--minimal` | `-Tier Minimal` | Starship + zero-dependency shell ergonomics + shortcuts (native fallbacks) | Minimal VPS / containers / jump hosts |
+
+```bash
+# Unix flags (./install.sh or curl ... | bash -s -- <flag>)
+--plain            # Force pure-ASCII (no icons) across all terminals
+--no-tools         # Skip installing the 5 optional CLI tools
+--no-zsh-plugins   # Skip zsh-autosuggestions & zsh-syntax-highlighting
+--no-brew          # Skip auto-installing Homebrew on macOS
+--no-install       # Deploy configs & shell hooks only (no downloads)
+--shell zsh        # Target one shell: auto | bash | zsh | fish | all
+--uninstall        # Remove TermKit hooks & restore disabled prompt lines
+--help             # Show full usage
+```
+
+```powershell
+# Windows flags (.\install-windows.ps1)
+-Tier Minimal      # Select tier: Full (default) | Standard | Minimal
+-Plain             # Force pure-ASCII (no icons)
+-NoTools           # Skip installing the 5 optional CLI tools
+-NoPkgMgr          # Skip auto-bootstrapping Scoop
+-NoInstall         # Deploy configs & profiles only
+-WslDistro Ubuntu  # Sync a specific WSL distro (-AllWsl for all, -SkipWsl to skip, -InitWsl to run install.sh inside WSL)
+-ConfigureGitBash  # Also configure Git Bash
+-Uninstall         # Remove TermKit hooks & restore disabled profile lines
+```
+
+> **CMD note**: Native `cmd.exe` is not supported by Starship directly; install [Clink](https://chrisant996.github.io/clink/) if you need Starship in CMD.
+
+### Shortcut Cheat Sheet (run `tkhelp` anytime)
+
+> **Safety**: `ls`, `cat`, `cd`, `rm`, `grep`, and `find` remain native; destructive deletes stay `rm -rf` and mutating Git commands stay explicit (`git commit`, `git push`).
+
+| Category | Command | Purpose | Native Fallback |
+| :--- | :--- | :--- | :--- |
+| **View** | `ll [path]` / `la [path]` | Long list / include dotfiles (human sizes + git status) | `eza` → colored `ls -lh` / `Get-ChildItem` |
+| | `lt [path]` | Shallow 2-level directory tree | `eza` → `tree -L 2` → `find` |
+| | `bcat <file>` | Syntax-highlighted copy-safe view (add `-n` for line numbers) | `bat` / `batcat` → `cat` / `Get-Content` |
+| **Navigate** | `..` / `...` | Go up 1 / 2 directories | Native `cd` |
+| | `z <query>` / `zi` | Smart frecency jump / interactive `fzf` picker | Silently skipped if `zoxide` absent |
+| | `Ctrl+R` / `Ctrl+T` | Fuzzy history / fuzzy file picker | Native shell search if `fzf` absent |
+| **Utility** | `mkcd <dir>` | Create directory and enter it | Native everywhere |
+| | `ff <pattern>` | Fast recursive filename search | `rg` → `find` / `Get-ChildItem` |
+| | `ports` | List listening TCP ports | macOS `lsof` / Linux `ss` / Win `Get-NetTCPConnection` |
+| **Git (RO)** | `gst` / `gd` / `gds` / `glog` | `status -sb` / `diff` / `diff --staged` / 20-commit graph log | Native `git` |
+| **Help** | `tkhelp` | Print this cheat sheet in your terminal | Built-in everywhere |
+
+### One-Click Uninstall & Restore
+
+Every modified file is automatically backed up as `*.bak-<timestamp>`. To uninstall cleanly and restore previously disabled third-party prompt lines:
 
 ```bash
 # macOS / Linux / WSL

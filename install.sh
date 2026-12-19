@@ -31,6 +31,7 @@ UNINSTALL_MODE=0
 NO_INSTALL=0
 NO_TOOLS=0
 NO_ZSH_PLUGINS=0
+NO_BREW=0
 CHECK_MODE=0
 TARGET_SHELL="auto"
 
@@ -63,6 +64,7 @@ Options:
   --plain, --ascii    Force pure-ASCII config (no icons / no Nerd Font) everywhere
   --no-tools          Skip installing optional CLI tools (fzf, zoxide, eza, bat, rg)
   --no-zsh-plugins    Skip installing zsh-autosuggestions & zsh-syntax-highlighting
+  --no-brew           Skip auto-installing Homebrew on macOS when missing
   --no-install        Skip all binary & plugin downloads (deploy configs & hooks only)
   --shell <target>    Configure specific shell: auto (default), bash, zsh, fish, all
   --uninstall         Remove TermKit hooks & restore disabled third-party prompt lines
@@ -110,6 +112,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --no-zsh-plugins)
       NO_ZSH_PLUGINS=1
+      shift
+      ;;
+    --no-brew)
+      NO_BREW=1
       shift
       ;;
     --no-install)
@@ -173,6 +179,15 @@ for p in "$LOCAL_BIN" "/opt/homebrew/bin" "/usr/local/bin"; do
   fi
 done
 export PATH
+
+# Load Homebrew shellenv on macOS if already installed outside current PATH
+if [[ "$IS_MACOS" -eq 1 ]]; then
+  if [[ -x "/opt/homebrew/bin/brew" ]]; then
+    eval "$(/opt/homebrew/bin/brew shellenv)"
+  elif [[ -x "/usr/local/bin/brew" ]]; then
+    eval "$(/usr/local/bin/brew shellenv)"
+  fi
+fi
 
 SCRIPT_DIR=""
 if [[ -n "${BASH_SOURCE[0]:-}" ]] && [[ -f "${BASH_SOURCE[0]}" ]]; then
@@ -550,6 +565,41 @@ for rel in config/init.zsh config/init.bash config/init.fish config/aliases.sh c
   chmod 644 "$dest"
 done
 
+# 1b. Auto-install Homebrew on macOS when missing (safe fallback to ~/.local/bin if unavailable)
+ensure_homebrew_macos() {
+  [[ "$IS_MACOS" -eq 1 && "$NO_BREW" -eq 0 && "$TIER" != "minimal" ]] || return 0
+  if command -v brew >/dev/null 2>&1; then
+    return 0
+  fi
+  if ! command -v curl >/dev/null 2>&1; then
+    echo "Warning: curl not found; skipping Homebrew bootstrap." >&2
+    return 0
+  fi
+
+  echo "Homebrew not found on macOS; installing Homebrew (use --no-brew to skip)..."
+  local brew_ok=0
+  if [[ -r /dev/tty ]]; then
+    if /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" < /dev/tty; then
+      brew_ok=1
+    fi
+  else
+    if NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"; then
+      brew_ok=1
+    fi
+  fi
+
+  if [[ "$brew_ok" -eq 1 ]]; then
+    if [[ -x "/opt/homebrew/bin/brew" ]]; then
+      eval "$(/opt/homebrew/bin/brew shellenv)"
+    elif [[ -x "/usr/local/bin/brew" ]]; then
+      eval "$(/usr/local/bin/brew shellenv)"
+    fi
+    echo "Homebrew ready: $(command -v brew 2>/dev/null || echo installed)"
+  else
+    echo "Warning: Homebrew installation did not complete; falling back to direct ~/.local/bin binaries." >&2
+  fi
+}
+
 # 2. Install Starship binary
 install_starship() {
   if command -v starship >/dev/null 2>&1; then
@@ -804,6 +854,7 @@ should_configure_fish() {
 }
 
 if [[ "$NO_INSTALL" -eq 0 ]]; then
+  ensure_homebrew_macos
   install_starship
   if [[ "$NO_TOOLS" -eq 0 ]]; then
     install_cli_tools

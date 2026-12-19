@@ -8,6 +8,7 @@ param(
     [switch]$InitWsl,
     [switch]$Plain,
     [switch]$NoTools,
+    [switch]$NoPkgMgr,
     [switch]$NoInstall,
     [switch]$ConfigureGitBash,
     [switch]$Uninstall
@@ -196,26 +197,67 @@ function Remove-ProfileBlock([string]$Path) {
     Write-Host "Restored & cleaned: $Path"
 }
 
+function Ensure-WindowsPackageManager {
+    if ($NoPkgMgr) { return }
+    if (Get-Command winget.exe -ErrorAction SilentlyContinue) { return }
+    if (Get-Command scoop -ErrorAction SilentlyContinue) { return }
+
+    # Check common Scoop shims path in case Scoop is installed but not yet in current process PATH
+    $scoopShims = if ($env:SCOOP) { Join-Path $env:SCOOP "shims" } elseif ($env:USERPROFILE) { Join-Path $env:USERPROFILE "scoop\shims" } else { $null }
+    if ($scoopShims -and (Test-Path -LiteralPath (Join-Path $scoopShims "scoop.cmd"))) {
+        $env:PATH = "$scoopShims;$env:PATH"
+        return
+    }
+
+    Write-Host "Neither winget nor scoop was found; bootstrapping Scoop (user-local, no admin required)..."
+    try {
+        if ($PSVersionTable.PSVersion.Major -lt 7) {
+            try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
+        }
+        try { Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force -ErrorAction SilentlyContinue } catch {}
+
+        $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+        $scoopScript = Invoke-RestMethod -UseBasicParsing -Uri "https://get.scoop.sh"
+        if ($isAdmin) {
+            Invoke-Expression "& { $scoopScript } -RunAsAdmin"
+        }
+        else {
+            Invoke-Expression $scoopScript
+        }
+        if ($scoopShims -and (Test-Path -LiteralPath $scoopShims) -and ($env:PATH -notlike "*$scoopShims*")) {
+            $env:PATH = "$scoopShims;$env:PATH"
+        }
+        if (Get-Command scoop.cmd -ErrorAction SilentlyContinue) {
+            Write-Host "Scoop installed successfully."
+        }
+    }
+    catch {
+        Write-Warning "Failed to auto-install Scoop: $($_.Exception.Message). Continuing with graceful fallbacks."
+    }
+}
+
 function Install-WinPackage([string]$ExeName, [string]$WingetId, [string]$ScoopPkg) {
     if (Get-Command $ExeName -ErrorAction SilentlyContinue) { return }
     if ($env:LOCALAPPDATA -and (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Links\$ExeName"))) { return }
+    if ($env:USERPROFILE -and (Test-Path -LiteralPath (Join-Path $env:USERPROFILE "scoop\shims\$ExeName"))) { return }
 
+    $installed = $false
     if (Get-Command winget.exe -ErrorAction SilentlyContinue) {
         Write-Host "Installing $WingetId via winget..."
         & winget.exe install --id $WingetId -e --accept-source-agreements --accept-package-agreements
-        if ($LASTEXITCODE -ne 0) {
-            Write-Warning "winget install $WingetId exited with code $LASTEXITCODE (fallback will be used if missing)."
-        }
+        if ($LASTEXITCODE -eq 0) { $installed = $true }
+        else { Write-Warning "winget install $WingetId exited with code $LASTEXITCODE." }
     }
-    elseif (Get-Command scoop.exe -ErrorAction SilentlyContinue) {
+
+    if (-not $installed -and (Get-Command scoop -ErrorAction SilentlyContinue)) {
         Write-Host "Installing $ScoopPkg via scoop..."
-        & scoop.exe install $ScoopPkg
-        if ($LASTEXITCODE -ne 0) {
-            Write-Warning "scoop install $ScoopPkg exited with code $LASTEXITCODE (fallback will be used if missing)."
-        }
+        & scoop install $ScoopPkg
+        if ($LASTEXITCODE -eq 0) { $installed = $true }
+        else { Write-Warning "scoop install $ScoopPkg exited with code $LASTEXITCODE." }
     }
-    else {
-        Write-Warning "Neither winget nor scoop found; skipped $ExeName (graceful fallback active)."
+
+    if (-not $installed) {
+        Write-Warning "Skipped $ExeName (graceful fallback active)."
     }
 }
 
@@ -247,8 +289,9 @@ if ($Uninstall) {
 }
 
 try {
-    # 1. Install Starship + optional CLI tools by tier
+    # 1. Ensure package manager & install Starship + optional CLI tools by tier
     if (-not $NoInstall) {
+        Ensure-WindowsPackageManager
         Install-WinPackage "starship.exe" "Starship.Starship" "starship"
         if (-not $NoTools) {
             if ($Tier -in @("Full", "Standard")) {
