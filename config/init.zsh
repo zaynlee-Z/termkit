@@ -1,0 +1,168 @@
+# TermKit Zsh initialization (~/.config/termkit/init.zsh)
+# Interactive-only, zero network calls, zero login banners, fast cached tool init.
+
+[[ -o interactive ]] || return 0
+[[ "${TERM:-}" == "dumb" ]] && return 0
+
+_tk_cfg_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+_tk_cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/termkit/init"
+_tk_plugin_dir="${XDG_DATA_HOME:-$HOME/.local/share}/termkit/plugins"
+_tk_cache_ver="v1"
+
+# 1. PATH hygiene (user-local & Homebrew)
+for _tk_p in "$HOME/.local/bin" "/opt/homebrew/bin" "/usr/local/bin"; do
+  if [[ -d "$_tk_p" ]] && [[ ":$PATH:" != *":$_tk_p:"* ]]; then
+    export PATH="$_tk_p:$PATH"
+  fi
+done
+unset _tk_p
+
+# 2. SSH Terminfo guard (prevents Ghostty/Kitty TERM errors on older remote VPSes)
+if [[ -n "${SSH_CONNECTION:-}${SSH_TTY:-}" ]] && [[ -n "${TERM:-}" ]] && (( $+commands[infocmp] )); then
+  if ! infocmp "$TERM" >/dev/null 2>&1; then
+    export TERM="xterm-256color"
+  fi
+fi
+
+# 3. Auto pure-ASCII fallback for terminals without Nerd Font (macOS Terminal.app & Linux TTY)
+if [[ -z "${STARSHIP_CONFIG:-}" ]] && [[ "${TERM_PROGRAM:-}" == "Apple_Terminal" || "${TERM:-}" == "linux" ]]; then
+  if [[ -f "$_tk_cfg_home/starship.plain.toml" ]]; then
+    export STARSHIP_CONFIG="$_tk_cfg_home/starship.plain.toml"
+  fi
+fi
+
+# 4. Runtime allowlisted prompt-hook sanitizer (preserves Ghostty/VS Code/Termius/zoxide hooks)
+if (( $+functions[prompt_powerlevel9k_teardown] )); then
+  prompt_powerlevel9k_teardown >/dev/null 2>&1
+fi
+for _tk_h in omp_precmd _omp_precmd _omp_hook _p9k_precmd prompt_starship_precmd spaceship_precmd prompt_pure_precmd; do
+  precmd_functions=(${precmd_functions:#$_tk_h})
+  preexec_functions=(${preexec_functions:#$_tk_h})
+done
+unset _tk_h
+RPROMPT=""
+
+# 5. Native Zsh ergonomics (history hygiene, case-insensitive completion, prefix Up/Down search)
+HISTSIZE=50000
+SAVEHIST=50000
+[[ -z "${HISTFILE:-}" ]] && HISTFILE="${ZDOTDIR:-$HOME}/.zsh_history"
+setopt HIST_IGNORE_ALL_DUPS HIST_IGNORE_SPACE SHARE_HISTORY INC_APPEND_HISTORY
+
+if (( ! ${+_comps} )); then
+  autoload -Uz compinit
+  _tk_zcompdump="${ZDOTDIR:-$HOME}/.zcompdump"
+  if [[ -f "$_tk_zcompdump" ]] && [[ -z $(find "$_tk_zcompdump" -mtime +1 2>/dev/null) ]]; then
+    compinit -C -d "$_tk_zcompdump"
+  else
+    compinit -d "$_tk_zcompdump"
+  fi
+  unset _tk_zcompdump
+fi
+zstyle ':completion:*' menu select
+zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}'
+
+autoload -Uz up-line-or-beginning-search down-line-or-beginning-search
+zle -N up-line-or-beginning-search
+zle -N down-line-or-beginning-search
+bindkey '^[[A' up-line-or-beginning-search
+bindkey '^[[B' down-line-or-beginning-search
+bindkey '^[OA' up-line-or-beginning-search
+bindkey '^[OB' down-line-or-beginning-search
+
+# 6. Atomic signature-based init cache helper (avoids repeated subshell spawns)
+_tk_source_cached() {
+  local name="$1"
+  local bin_path="$2"
+  shift 2
+  local cache_file="$_tk_cache_dir/${name}.zsh"
+  local bin_meta=""
+  if [[ "$(uname -s 2>/dev/null)" == "Darwin" ]]; then
+    bin_meta="$(stat -f '%m:%z' "$bin_path" 2>/dev/null || echo 0)"
+  else
+    bin_meta="$(stat -c '%Y:%s' "$bin_path" 2>/dev/null || echo 0)"
+  fi
+  local sig="# termkit-cache-${_tk_cache_ver}|${bin_path}|${bin_meta}"
+  local cur_sig=""
+  [[ -s "$cache_file" ]] && IFS= read -r cur_sig < "$cache_file"
+
+  if [[ "$cur_sig" != "$sig" ]]; then
+    mkdir -p "$_tk_cache_dir"
+    local tmp_file="${cache_file}.tmp.$$"
+    if { printf '%s\n' "$sig"; "$@"; } > "$tmp_file" 2>/dev/null && [[ -s "$tmp_file" ]]; then
+      mv -f "$tmp_file" "$cache_file"
+    else
+      rm -f "$tmp_file"
+      return 1
+    fi
+  fi
+  source "$cache_file"
+}
+
+# 7. Modern CLI integrations (fzf, zoxide)
+if (( $+commands[rg] )) && [[ -z "${FZF_DEFAULT_COMMAND:-}" ]]; then
+  export FZF_DEFAULT_COMMAND="rg --files --hidden -g '!.git'"
+  export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
+fi
+
+if (( $+commands[fzf] )); then
+  _tk_fzf_bin="$commands[fzf]"
+  if ! _tk_source_cached "fzf" "$_tk_fzf_bin" "$_tk_fzf_bin" --zsh; then
+    for _tk_fzf_kb in /usr/share/doc/fzf/examples/key-bindings.zsh /usr/share/fzf/key-bindings.zsh /opt/homebrew/opt/fzf/shell/key-bindings.zsh; do
+      if [[ -r "$_tk_fzf_kb" ]]; then
+        source "$_tk_fzf_kb"
+        break
+      fi
+    done
+    unset _tk_fzf_kb
+  fi
+  unset _tk_fzf_bin
+fi
+
+if (( $+commands[zoxide] )); then
+  _tk_source_cached "zoxide" "$commands[zoxide]" "$commands[zoxide]" init zsh || true
+fi
+
+# 8. Curated aliases & helpers
+if [[ -r "$_tk_cfg_home/termkit/aliases.sh" ]]; then
+  source "$_tk_cfg_home/termkit/aliases.sh"
+fi
+
+# 9. Lightweight Zsh plugins (skipped if user/OMZ already loaded them)
+if (( ! ${+ZSH_AUTOSUGGEST_STRATEGY} )); then
+  export ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE=20
+  export ZSH_AUTOSUGGEST_USE_ASYNC=1
+  for _tk_as in \
+    "$_tk_plugin_dir/zsh-autosuggestions/zsh-autosuggestions.zsh" \
+    /opt/homebrew/share/zsh-autosuggestions/zsh-autosuggestions.zsh \
+    /usr/local/share/zsh-autosuggestions/zsh-autosuggestions.zsh \
+    /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh; do
+    if [[ -r "$_tk_as" ]]; then
+      source "$_tk_as"
+      break
+    fi
+  done
+  unset _tk_as
+fi
+
+# 10. Starship prompt (full init cached)
+if (( $+commands[starship] )); then
+  _tk_source_cached "starship" "$commands[starship]" "$commands[starship]" init zsh --print-full-init || true
+fi
+
+# 11. Syntax highlighting MUST load last in Zsh
+if (( ! ${+ZSH_HIGHLIGHT_VERSION} && ! ${+FAST_HIGHLIGHT} )); then
+  export ZSH_HIGHLIGHT_MAXLENGTH=512
+  for _tk_sh in \
+    "$_tk_plugin_dir/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" \
+    /opt/homebrew/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh \
+    /usr/local/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh \
+    /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh; do
+    if [[ -r "$_tk_sh" ]]; then
+      source "$_tk_sh"
+      break
+    fi
+  done
+  unset _tk_sh
+fi
+
+unset _tk_cfg_home _tk_cache_dir _tk_plugin_dir _tk_cache_ver

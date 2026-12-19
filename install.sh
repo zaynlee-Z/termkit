@@ -1,44 +1,80 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Universal Starship installer for macOS, Linux, WSL, and Git Bash.
-# Supports local repo execution and remote one-liner:
-#   curl -fsSL https://raw.githubusercontent.com/<user>/<repo>/master/install.sh | bash
+# TermKit v2 — Cross-platform Starship + CLI ergonomics installer
+# Supports macOS, Linux, WSL, and Git Bash (Bash 3.2+ compatible, zero root required).
+#
+# Quick start:
+#   curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install.sh | bash -s -- --check
 
 DEFAULT_REPO="${TERMKIT_REPO:-zaynlee-Z/termkit}"
 DEFAULT_BRANCH="${TERMKIT_BRANCH:-master}"
+
+# Pinned stable versions (reproducible, zero bleeding-edge churn)
+VER_FZF="0.56.3"
+VER_ZOXIDE="0.9.6"
+VER_EZA="0.20.14"
+VER_BAT="0.24.0"
+VER_RIPGREP="14.1.1"
+VER_ZSH_AS="v0.7.1"
+VER_ZSH_SH="0.8.0"
 
 MARKER_START="# >>> termkit-starship >>>"
 MARKER_END="# <<< termkit-starship <<<"
 BP_MARKER_START="# >>> termkit-bash-profile >>>"
 BP_MARKER_END="# <<< termkit-bash-profile <<<"
 
+TIER="full"
 PLAIN_MODE=0
 UNINSTALL_MODE=0
 NO_INSTALL=0
+NO_TOOLS=0
+NO_ZSH_PLUGINS=0
 CHECK_MODE=0
 TARGET_SHELL="auto"
+
 STAMP="$(date +%Y%m%d-%H%M%S)"
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
+TERMKIT_CFG_DIR="$CONFIG_HOME/termkit"
+TERMKIT_CACHE_DIR="$CACHE_HOME/termkit"
+TERMKIT_PLUGIN_DIR="$DATA_HOME/termkit/plugins"
 TARGET_CONFIG="$CONFIG_HOME/starship.toml"
+PLAIN_TARGET="$CONFIG_HOME/starship.plain.toml"
 LOCAL_BIN="$HOME/.local/bin"
+
+DISABLED_TOTAL=0
 
 usage() {
   cat <<'EOF'
+TermKit — Lightweight cross-platform terminal kit (Starship + 5 CLI tools + 13 shortcuts)
+
 Usage: install.sh [options]
 
-Options:
-  --check, --preview      Read-only diagnostic & live prompt preview (changes nothing)
-  --plain, --ascii        Install pure-ASCII config (no icons / no Nerd Font needed)
-  --shell <target>        Shell to configure: auto (default), bash, zsh, fish, all
-  --no-install            Skip installing the starship binary
-  --uninstall             Remove termkit-starship blocks from shell rc files
-  -h, --help              Show this help message
+Tiers:
+  --full              (Default) Starship + Zsh plugins + fzf, zoxide, eza, bat, rg
+  --standard          Starship + Zsh plugins + fzf, zoxide (uses eza/bat/rg if present)
+  --minimal           Bare VPS mode: Starship + shell ergonomics + aliases only (0 extra tools)
 
-Environment variables:
-  TERMKIT_REPO            GitHub repo (owner/name) when running via curl | bash
-  TERMKIT_BRANCH          Git branch (default: master)
-  TERMKIT_PLAIN=1         Same as --plain
+Options:
+  --check, --preview  Read-only diagnostic & live prompt preview (changes nothing)
+  --plain, --ascii    Force pure-ASCII config (no icons / no Nerd Font) everywhere
+  --no-tools          Skip installing optional CLI tools (fzf, zoxide, eza, bat, rg)
+  --no-zsh-plugins    Skip installing zsh-autosuggestions & zsh-syntax-highlighting
+  --no-install        Skip all binary & plugin downloads (deploy configs & hooks only)
+  --shell <target>    Configure specific shell: auto (default), bash, zsh, fish, all
+  --uninstall         Remove TermKit hooks & restore disabled third-party prompt lines
+  -h, --help          Show this help message
+
+Environment:
+  TERMKIT_REPO        Override GitHub repo (default: zaynlee-Z/termkit)
+  TERMKIT_BRANCH      Override branch (default: master)
+  TERMKIT_PLAIN=1     Same as --plain
+
+Quick restore anytime:
+  curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install.sh | bash -s -- --uninstall
 EOF
 }
 
@@ -48,6 +84,18 @@ fi
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --full)
+      TIER="full"
+      shift
+      ;;
+    --standard)
+      TIER="standard"
+      shift
+      ;;
+    --minimal)
+      TIER="minimal"
+      shift
+      ;;
     --check|--preview|--doctor)
       CHECK_MODE=1
       shift
@@ -56,12 +104,20 @@ while [[ $# -gt 0 ]]; do
       PLAIN_MODE=1
       shift
       ;;
-    --uninstall)
-      UNINSTALL_MODE=1
+    --no-tools)
+      NO_TOOLS=1
+      shift
+      ;;
+    --no-zsh-plugins)
+      NO_ZSH_PLUGINS=1
       shift
       ;;
     --no-install)
       NO_INSTALL=1
+      shift
+      ;;
+    --uninstall)
+      UNINSTALL_MODE=1
       shift
       ;;
     --shell)
@@ -93,11 +149,21 @@ case "$TARGET_SHELL" in
 esac
 
 OS_NAME="$(uname -s 2>/dev/null || echo Unknown)"
+ARCH_RAW="$(uname -m 2>/dev/null || echo Unknown)"
 IS_MACOS=0
+IS_LINUX=0
 IS_GITBASH=0
 case "$OS_NAME" in
   Darwin) IS_MACOS=1 ;;
+  Linux) IS_LINUX=1 ;;
   MINGW*|MSYS*|CYGWIN*) IS_GITBASH=1 ;;
+esac
+
+ARCH_RUST=""
+ARCH_GO=""
+case "$ARCH_RAW" in
+  x86_64|amd64) ARCH_RUST="x86_64"; ARCH_GO="amd64" ;;
+  arm64|aarch64) ARCH_RUST="aarch64"; ARCH_GO="arm64" ;;
 esac
 
 # Make common binary directories visible during this run
@@ -108,7 +174,6 @@ for p in "$LOCAL_BIN" "/opt/homebrew/bin" "/usr/local/bin"; do
 done
 export PATH
 
-# Resolve script directory when executed from a local file
 SCRIPT_DIR=""
 if [[ -n "${BASH_SOURCE[0]:-}" ]] && [[ -f "${BASH_SOURCE[0]}" ]]; then
   SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -122,9 +187,16 @@ cleanup() {
 }
 trap cleanup EXIT
 
+ensure_temp_dir() {
+  if [[ -z "$TEMP_DIR" ]]; then
+    TEMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/termkit.XXXXXX")"
+  fi
+}
+
 download_to() {
   local url="$1"
   local dest="$2"
+  mkdir -p "$(dirname -- "$dest")"
   if command -v curl >/dev/null 2>&1; then
     curl -fsSL "$url" -o "$dest"
   elif command -v wget >/dev/null 2>&1; then
@@ -133,6 +205,19 @@ download_to() {
     echo "Error: curl or wget is required." >&2
     return 1
   fi
+}
+
+resolve_repo_file() {
+  local rel_path="$1"
+  if [[ -n "$SCRIPT_DIR" ]] && [[ -f "$SCRIPT_DIR/$rel_path" ]]; then
+    printf '%s\n' "$SCRIPT_DIR/$rel_path"
+    return 0
+  fi
+  ensure_temp_dir
+  local raw_base="${TERMKIT_RAW_BASE:-https://raw.githubusercontent.com/${DEFAULT_REPO}/${DEFAULT_BRANCH}}"
+  local dest="$TEMP_DIR/repo/$rel_path"
+  download_to "$raw_base/$rel_path" "$dest"
+  printf '%s\n' "$dest"
 }
 
 backup_file() {
@@ -162,13 +247,130 @@ strip_marker_block() {
   rm -f "$tmp"
 }
 
-# Idempotently insert or update a marked block in a shell rc file
+# Syntax-safe reversible neutralizer for conflicting prompt directives.
+# Uses `: # [termkit-disabled]` (Zsh/Bash) or `true # [termkit-disabled]` (Fish) so `if ... then ... fi` never breaks.
+disable_conflicting_prompts() {
+  local file="$1"
+  local kind="$2" # posix | fish
+  [[ -f "$file" ]] || return 0
+
+  local tmp count_file warn_file
+  tmp="$(mktemp "${TMPDIR:-/tmp}/termkit.XXXXXX")"
+  count_file="$(mktemp "${TMPDIR:-/tmp}/termkit.cnt.XXXXXX")"
+  warn_file="$(mktemp "${TMPDIR:-/tmp}/termkit.wrn.XXXXXX")"
+
+  awk -v kind="$kind" -v ms="$MARKER_START" -v me="$MARKER_END" -v cfile="$count_file" -v wfile="$warn_file" '
+    BEGIN { in_tk = 0; changed = 0 }
+    $0 == ms { in_tk = 1; print; next }
+    $0 == me { in_tk = 0; print; next }
+    in_tk { print; next }
+
+    {
+      line = $0
+      # Skip already commented or already disabled lines
+      if (line ~ /^[[:space:]]*#/ || index(line, "[termkit-disabled]") > 0) {
+        print line
+        next
+      }
+
+      matched = 0
+      is_zsh_theme = 0
+      if (kind == "posix") {
+        if (line ~ /(^|[[:space:]])(source|\.)[[:space:]].*p10k-instant-prompt/ || line ~ /(^|[[:space:]])(source|\.)[[:space:]].*\.p10k\.zsh/ || line ~ /oh-my-posh[[:space:]]+init/ || line ~ /starship[[:space:]]+init/) {
+          matched = 1
+        } else if (line ~ /^[[:space:]]*(export[[:space:]]+)?ZSH_THEME=/ && line !~ /^[[:space:]]*(export[[:space:]]+)?ZSH_THEME=(""|'\'''\'')[[:space:]]*(#.*)?$/) {
+          matched = 1
+          is_zsh_theme = 1
+        }
+      } else if (kind == "fish") {
+        if (line ~ /oh-my-posh[[:space:]]+init/ || line ~ /starship[[:space:]]+init/) {
+          matched = 1
+        }
+      }
+
+      if (!matched) {
+        print line
+        next
+      }
+
+      # Safety check: do not auto-rewrite block headers, multi-line continuations, or single-line control blocks
+      if (line ~ /\\[[:space:]]*$/ || line ~ /\|[[:space:]]*$/ || line ~ /(then|do|\{)[[:space:]]*$/ || line ~ /;[[:space:]]*(fi|end|done)[[:space:]]*$/ || line ~ /\}[[:space:]]*$/) {
+        print "  [manual check] " FILENAME ":" NR ": " line > wfile
+        print line
+        next
+      }
+
+      match(line, /^[[:space:]]*/)
+      indent = substr(line, 1, RLENGTH)
+      body = substr(line, RLENGTH + 1)
+
+      if (is_zsh_theme) {
+        print indent "ZSH_THEME=\"\" # [termkit-disabled] " body
+      } else if (kind == "fish") {
+        print indent "true # [termkit-disabled] " body
+      } else {
+        print indent ": # [termkit-disabled] " body
+      }
+      changed++
+    }
+    END { print changed > cfile }
+  ' "$file" > "$tmp"
+
+  local changed
+  changed="$(cat "$count_file" 2>/dev/null || echo 0)"
+  if [[ "$changed" -gt 0 ]]; then
+    backup_file "$file"
+    cat "$tmp" > "$file"
+    DISABLED_TOTAL=$((DISABLED_TOTAL + changed))
+    echo "Disabled $changed conflicting prompt line(s) in: $file (reversible via --uninstall)"
+  fi
+  if [[ -s "$warn_file" ]]; then
+    echo "Warning: skipped complex multi-statement prompt line(s) in $file (runtime sanitizer will still guard):" >&2
+    cat "$warn_file" >&2
+  fi
+  rm -f "$tmp" "$count_file" "$warn_file"
+}
+
+# Literal prefix restoration for [termkit-disabled] lines (no regex sed pitfalls)
+restore_disabled_prompts() {
+  local file="$1"
+  [[ -f "$file" ]] || return 0
+  grep -Fq "[termkit-disabled]" "$file" || return 0
+
+  local tmp
+  tmp="$(mktemp "${TMPDIR:-/tmp}/termkit.XXXXXX")"
+  awk '
+    {
+      line = $0
+      match(line, /^[[:space:]]*/)
+      indent = substr(line, 1, RLENGTH)
+      rest = substr(line, RLENGTH + 1)
+
+      p1 = "ZSH_THEME=\"\" # [termkit-disabled] "
+      p2 = ": # [termkit-disabled] "
+      p3 = "true # [termkit-disabled] "
+
+      if (index(rest, p1) == 1) {
+        print indent substr(rest, length(p1) + 1)
+      } else if (index(rest, p2) == 1) {
+        print indent substr(rest, length(p2) + 1)
+      } else if (index(rest, p3) == 1) {
+        print indent substr(rest, length(p3) + 1)
+      } else {
+        print line
+      }
+    }
+  ' "$file" > "$tmp"
+  cat "$tmp" > "$file"
+  rm -f "$tmp"
+}
+
+# Idempotently insert or replace a marked block in a shell rc file
 upsert_block() {
   local file="$1"
   local start_m="$2"
   local end_m="$3"
-  local legacy_pattern="$4"
-  local block_content="$5"
+  local block_content="$4"
 
   mkdir -p "$(dirname -- "$file")"
 
@@ -176,12 +378,7 @@ upsert_block() {
     backup_file "$file"
     strip_marker_block "$file" "$start_m" "$end_m"
     printf '\n%s\n%s\n%s\n' "$start_m" "$block_content" "$end_m" >> "$file"
-    echo "Updated block in: $file"
-    return 0
-  fi
-
-  if [[ -n "$legacy_pattern" ]] && [[ -f "$file" ]] && grep -Fq "$legacy_pattern" "$file"; then
-    echo "Existing manual Starship config found in $file; skipped to avoid duplicates."
+    echo "Updated TermKit block in: $file"
     return 0
   fi
 
@@ -192,17 +389,23 @@ upsert_block() {
   echo "Configured: $file"
 }
 
-uninstall_shell_blocks() {
+uninstall_termkit() {
   local zdot="${ZDOTDIR:-$HOME}"
   local f
-  local removed=0
+  local touched=0
 
   for f in "$HOME/.bashrc" "$zdot/.zshrc" "$CONFIG_HOME/fish/config.fish"; do
-    if [[ -f "$f" ]] && grep -Fq "$MARKER_START" "$f"; then
-      backup_file "$f"
-      strip_marker_block "$f" "$MARKER_START" "$MARKER_END"
-      echo "Removed Starship block from: $f"
-      removed=1
+    if [[ -f "$f" ]]; then
+      local has_m=0 has_d=0
+      grep -Fq "$MARKER_START" "$f" && has_m=1 || true
+      grep -Fq "[termkit-disabled]" "$f" && has_d=1 || true
+      if [[ "$has_m" -eq 1 || "$has_d" -eq 1 ]]; then
+        backup_file "$f"
+        [[ "$has_m" -eq 1 ]] && strip_marker_block "$f" "$MARKER_START" "$MARKER_END"
+        [[ "$has_d" -eq 1 ]] && restore_disabled_prompts "$f"
+        echo "Restored & cleaned: $f"
+        touched=1
+      fi
     fi
   done
 
@@ -210,40 +413,33 @@ uninstall_shell_blocks() {
     backup_file "$HOME/.bash_profile"
     strip_marker_block "$HOME/.bash_profile" "$BP_MARKER_START" "$BP_MARKER_END"
     echo "Removed profile hook from: $HOME/.bash_profile"
-    removed=1
+    touched=1
   fi
 
-  if [[ "$removed" -eq 0 ]]; then
-    echo "No managed termkit-starship blocks found."
+  if [[ -d "$TERMKIT_CFG_DIR" ]]; then
+    rm -rf "$TERMKIT_CFG_DIR"
+    echo "Removed: $TERMKIT_CFG_DIR"
+    touched=1
+  fi
+  if [[ -d "$TERMKIT_CACHE_DIR" ]]; then
+    rm -rf "$TERMKIT_CACHE_DIR"
+    echo "Removed: $TERMKIT_CACHE_DIR"
+    touched=1
+  fi
+
+  if [[ "$touched" -eq 0 ]]; then
+    echo "No managed TermKit configuration found."
   else
-    echo "Uninstall complete (backups stamped $STAMP). Config left at: $TARGET_CONFIG"
+    echo ""
+    echo "Uninstall complete (backups stamped $STAMP)."
+    echo "Prompt config left at $TARGET_CONFIG (copy any *.bak-* file back if desired)."
   fi
-}
-
-if [[ "$UNINSTALL_MODE" -eq 1 ]]; then
-  uninstall_shell_blocks
-  exit 0
-fi
-
-resolve_config_file() {
-  local name="$1"
-  if [[ -n "$SCRIPT_DIR" ]] && [[ -f "$SCRIPT_DIR/$name" ]]; then
-    printf '%s\n' "$SCRIPT_DIR/$name"
-    return 0
-  fi
-  if [[ -z "$TEMP_DIR" ]]; then
-    TEMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/termkit.XXXXXX")"
-  fi
-  local raw_base="${TERMKIT_RAW_BASE:-https://raw.githubusercontent.com/${DEFAULT_REPO}/${DEFAULT_BRANCH}}"
-  local dest="$TEMP_DIR/$name"
-  download_to "$raw_base/$name" "$dest"
-  printf '%s\n' "$dest"
 }
 
 run_check_preview() {
   local zdot="${ZDOTDIR:-$HOME}"
   echo "=== TermKit Environment Diagnostic (Read-Only) ==="
-  echo "OS / Arch     : $OS_NAME / $(uname -m 2>/dev/null || echo Unknown)"
+  echo "OS / Arch     : $OS_NAME / $ARCH_RAW"
   echo "SHELL         : ${SHELL:-unknown}"
   echo "TERM          : ${TERM:-unset}"
   echo "TERM_PROGRAM  : ${TERM_PROGRAM:-unset}"
@@ -253,6 +449,18 @@ run_check_preview() {
   else
     echo "Starship      : NOT INSTALLED"
   fi
+
+  local tool status_line=""
+  for tool in fzf zoxide eza bat rg; do
+    if command -v "$tool" >/dev/null 2>&1; then
+      status_line="${status_line} ${tool}:ok"
+    elif [[ "$tool" == "bat" ]] && command -v batcat >/dev/null 2>&1; then
+      status_line="${status_line} bat:ok(batcat)"
+    else
+      status_line="${status_line} ${tool}:missing"
+    fi
+  done
+  echo "CLI Tools     :${status_line}"
   if [[ -f "$TARGET_CONFIG" ]]; then
     echo "Existing toml : $TARGET_CONFIG (exists)"
   else
@@ -264,7 +472,7 @@ run_check_preview() {
   local f hits found_any=0
   for f in "$zdot/.zshrc" "$zdot/.zprofile" "$zdot/.zshenv" "$zdot/.zlogin" "/etc/zshrc" "$HOME/.bashrc" "$HOME/.bash_profile" "$CONFIG_HOME/fish/config.fish"; do
     if [[ -f "$f" ]]; then
-      hits="$(grep -En 'starship|oh-my-zsh|ZSH_THEME|powerlevel10k|p10k|PS1=|PROMPT=' "$f" 2>/dev/null | head -n 8 || true)"
+      hits="$(grep -En 'starship|oh-my-zsh|oh-my-posh|ZSH_THEME|powerlevel10k|p10k|PS1=|PROMPT=' "$f" 2>/dev/null | head -n 8 || true)"
       if [[ -n "$hits" ]]; then
         found_any=1
         echo "--- $f ---"
@@ -273,19 +481,19 @@ run_check_preview() {
     fi
   done
   if [[ "$found_any" -eq 0 ]]; then
-    echo "(No direct prompt hooks found in standard rc files; may be loaded via sourced files or a plugin manager)"
+    echo "(No direct prompt hooks found in standard rc files)"
   fi
 
   echo ""
   echo "=== Font / Glyph Compatibility Test ==="
-  echo "If the icons below show as boxes (□) or '?', this terminal lacks a Nerd Font -> use --plain:"
+  echo "Note: TermKit auto-uses pure ASCII on macOS Apple_Terminal & Linux TTY."
   printf '  Nerd Font : \357\200\207 user  \357\204\225 dir  \356\234\245 git  \357\201\261 status  \357\200\227 12:00  \357\211\222 2s\n'
   printf '  Pure ASCII: user  dir  git:main  !?  12:00  2s\n'
 
   if command -v starship >/dev/null 2>&1; then
     local cfg_nf cfg_plain
-    cfg_nf="$(resolve_config_file "starship.toml")"
-    cfg_plain="$(resolve_config_file "starship.plain.toml")"
+    cfg_nf="$(resolve_repo_file "starship.toml")"
+    cfg_plain="$(resolve_repo_file "starship.plain.toml")"
     echo ""
     echo "=== Live Preview: default (starship.toml) ==="
     env -u STARSHIP_SHELL STARSHIP_CONFIG="$cfg_nf" starship prompt --status=0 --cmd-duration=2500 || true
@@ -293,178 +501,284 @@ run_check_preview() {
     echo "=== Live Preview: --plain (starship.plain.toml) ==="
     env -u STARSHIP_SHELL STARSHIP_CONFIG="$cfg_plain" starship prompt --status=0 --cmd-duration=2500 || true
     echo ""
-  else
-    echo ""
-    echo "(Install starship or run ./install.sh to render a live prompt preview)"
   fi
 }
+
+if [[ "$UNINSTALL_MODE" -eq 1 ]]; then
+  uninstall_termkit
+  exit 0
+fi
 
 if [[ "$CHECK_MODE" -eq 1 ]]; then
   run_check_preview
   exit 0
 fi
 
-# 1. Resolve and deploy Starship config
+# Target bin dir (zero root required for normal users)
+INSTALL_BIN_DIR="$LOCAL_BIN"
+if [[ "$(id -u)" -eq 0 ]]; then
+  INSTALL_BIN_DIR="/usr/local/bin"
+fi
+
+# 1. Deploy Starship configs + modular TermKit shell files
 CONFIG_NAME="starship.toml"
 if [[ "$PLAIN_MODE" -eq 1 ]]; then
   CONFIG_NAME="starship.plain.toml"
 fi
 
-SOURCE_CONFIG="$(resolve_config_file "$CONFIG_NAME")"
+SOURCE_CONFIG="$(resolve_repo_file "$CONFIG_NAME")"
+mkdir -p "$CONFIG_HOME" "$TERMKIT_CFG_DIR"
 
-mkdir -p "$CONFIG_HOME"
 if [[ ! -f "$TARGET_CONFIG" ]] || [[ ! "$SOURCE_CONFIG" -ef "$TARGET_CONFIG" ]]; then
   backup_file "$TARGET_CONFIG"
   cp -f "$SOURCE_CONFIG" "$TARGET_CONFIG"
   chmod 644 "$TARGET_CONFIG"
 fi
 
-# Also deploy starship.plain.toml alongside starship.toml so non-Nerd-Font terminals
-# (e.g., macOS Apple_Terminal or Linux TTY) can automatically fall back to pure ASCII.
-PLAIN_TARGET="$CONFIG_HOME/starship.plain.toml"
 if [[ "$PLAIN_MODE" -eq 0 ]]; then
-  SOURCE_PLAIN="$(resolve_config_file "starship.plain.toml")"
+  SOURCE_PLAIN="$(resolve_repo_file "starship.plain.toml")"
   if [[ ! -f "$PLAIN_TARGET" ]] || [[ ! "$SOURCE_PLAIN" -ef "$PLAIN_TARGET" ]]; then
     cp -f "$SOURCE_PLAIN" "$PLAIN_TARGET"
     chmod 644 "$PLAIN_TARGET"
   fi
 fi
 
-# 2. Install Starship binary (no root required)
+for rel in config/init.zsh config/init.bash config/init.fish config/aliases.sh config/aliases.fish; do
+  src="$(resolve_repo_file "$rel")"
+  dest="$TERMKIT_CFG_DIR/$(basename -- "$rel")"
+  cp -f "$src" "$dest"
+  chmod 644 "$dest"
+done
+
+# 2. Install Starship binary
 install_starship() {
   if command -v starship >/dev/null 2>&1; then
-    echo "Starship already installed: $(command -v starship)"
+    echo "Starship ready: $(command -v starship)"
     return 0
   fi
-
   if [[ "$IS_GITBASH" -eq 1 ]]; then
-    echo "Starship not found in Git Bash PATH." >&2
-    echo "Install it on Windows via: winget install Starship.Starship (or run install-windows.ps1 -InstallStarship)." >&2
+    echo "Note: Starship not found in Git Bash PATH. Install on Windows via install-windows.ps1." >&2
     return 0
   fi
 
-  echo "Starship not found; installing..."
-
+  echo "Installing Starship..."
   if [[ "$IS_MACOS" -eq 1 ]] && command -v brew >/dev/null 2>&1; then
-    brew install starship
-    return 0
+    brew install starship && return 0
   fi
 
-  local bin_dir="$LOCAL_BIN"
-  if [[ "$(id -u)" -eq 0 ]]; then
-    bin_dir="/usr/local/bin"
-  fi
-  mkdir -p "$bin_dir"
-
+  mkdir -p "$INSTALL_BIN_DIR"
   if command -v curl >/dev/null 2>&1; then
-    curl -fsSL https://starship.rs/install.sh | sh -s -- -y -b "$bin_dir"
+    curl -fsSL https://starship.rs/install.sh | sh -s -- -y -b "$INSTALL_BIN_DIR"
   elif command -v wget >/dev/null 2>&1; then
-    wget -qO- https://starship.rs/install.sh | sh -s -- -y -b "$bin_dir"
+    wget -qO- https://starship.rs/install.sh | sh -s -- -y -b "$INSTALL_BIN_DIR"
   else
-    echo "Error: Install curl or wget, then rerun this script." >&2
-    exit 1
+    echo "Error: curl or wget is required to install Starship." >&2
+    return 1
   fi
-
-  if [[ ":$PATH:" != *":$bin_dir:"* ]]; then
-    PATH="$bin_dir:$PATH"
+  if [[ ":$PATH:" != *":$INSTALL_BIN_DIR:"* ]]; then
+    PATH="$INSTALL_BIN_DIR:$PATH"
     export PATH
   fi
-  echo "Installed Starship to: $bin_dir/starship"
+  echo "Installed Starship -> $INSTALL_BIN_DIR/starship"
 }
 
-if [[ "$NO_INSTALL" -eq 0 ]]; then
-  install_starship
-fi
+# 3. Install pinned CLI tools (verified per-OS / per-arch lookup table, soft-fail on error)
+install_tarball_binary() {
+  local tool_label="$1"
+  local bin_name="$2"
+  local url="$3"
 
-# 3. Configure detected / selected shells
-configure_bash() {
-  local bash_block
-  bash_block="$(cat <<'EOF'
-case $- in
-  *i*)
-    if [ "${TERM:-}" != "dumb" ]; then
-      if [ -d "$HOME/.local/bin" ] && [ "${PATH#*"$HOME/.local/bin"}" = "$PATH" ]; then
-        export PATH="$HOME/.local/bin:$PATH"
+  ensure_temp_dir
+  local arc="$TEMP_DIR/dl-${bin_name}.tar.gz"
+  local ex_dir="$TEMP_DIR/ex-${bin_name}"
+  rm -rf "$ex_dir"
+  mkdir -p "$ex_dir" "$INSTALL_BIN_DIR"
+
+  echo "Installing ${tool_label} -> ${INSTALL_BIN_DIR}/${bin_name}..."
+  if ! download_to "$url" "$arc"; then
+    echo "Warning: failed to download ${tool_label} (fallback will be used)." >&2
+    return 0
+  fi
+  if ! tar -xzf "$arc" -C "$ex_dir" 2>/dev/null; then
+    echo "Warning: failed to extract ${tool_label} (fallback will be used)." >&2
+    return 0
+  fi
+  local found_bin
+  found_bin="$(find "$ex_dir" -type f -name "$bin_name" | head -n 1 || true)"
+  if [[ -z "$found_bin" ]]; then
+    echo "Warning: binary '${bin_name}' not found inside archive for ${tool_label}." >&2
+    return 0
+  fi
+  cp -f "$found_bin" "$INSTALL_BIN_DIR/$bin_name"
+  chmod 755 "$INSTALL_BIN_DIR/$bin_name"
+}
+
+install_single_tool() {
+  local tool="$1"
+
+  # Skip if already installed
+  case "$tool" in
+    bat)
+      if command -v bat >/dev/null 2>&1 || command -v batcat >/dev/null 2>&1; then
+        return 0
       fi
-      if [ -z "${STARSHIP_CONFIG:-}" ] && { [ "${TERM_PROGRAM:-}" = "Apple_Terminal" ] || [ "${TERM:-}" = "linux" ]; }; then
-        if [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/starship.plain.toml" ]; then
-          export STARSHIP_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/starship.plain.toml"
+      ;;
+    ripgrep)
+      if command -v rg >/dev/null 2>&1; then
+        return 0
+      fi
+      ;;
+    *)
+      if command -v "$tool" >/dev/null 2>&1; then
+        return 0
+      fi
+      ;;
+  esac
+
+  if [[ "$IS_GITBASH" -eq 1 ]]; then
+    return 0
+  fi
+
+  # macOS with Homebrew: cleanest universal path (covers arm64 eza/bat too)
+  if [[ "$IS_MACOS" -eq 1 ]] && command -v brew >/dev/null 2>&1; then
+    echo "Installing $tool via Homebrew..."
+    brew install "$tool" || echo "Warning: brew install $tool failed (fallback will be used)." >&2
+    return 0
+  fi
+
+  if [[ -z "$ARCH_RUST" ]]; then
+    echo "Warning: unsupported architecture ($ARCH_RAW) for direct $tool download; skipping." >&2
+    return 0
+  fi
+
+  local url="" bin_name="$tool"
+  if [[ "$IS_LINUX" -eq 1 ]]; then
+    case "$tool" in
+      fzf)
+        url="https://github.com/junegunn/fzf/releases/download/v${VER_FZF}/fzf-${VER_FZF}-linux_${ARCH_GO}.tar.gz"
+        ;;
+      zoxide)
+        url="https://github.com/ajeetdsouza/zoxide/releases/download/v${VER_ZOXIDE}/zoxide-${VER_ZOXIDE}-${ARCH_RUST}-unknown-linux-musl.tar.gz"
+        ;;
+      eza)
+        if [[ "$ARCH_RUST" == "x86_64" ]]; then
+          url="https://github.com/eza-community/eza/releases/download/v${VER_EZA}/eza_x86_64-unknown-linux-musl.tar.gz"
+        else
+          url="https://github.com/eza-community/eza/releases/download/v${VER_EZA}/eza_aarch64-unknown-linux-gnu.tar.gz"
         fi
-      fi
-      if command -v starship >/dev/null 2>&1; then
-        eval "$(starship init bash)"
-      fi
-    fi
-    ;;
-esac
-EOF
-)"
-  upsert_block "$HOME/.bashrc" "$MARKER_START" "$MARKER_END" "starship init bash" "$bash_block"
+        ;;
+      bat)
+        if [[ "$ARCH_RUST" == "x86_64" ]]; then
+          url="https://github.com/sharkdp/bat/releases/download/v${VER_BAT}/bat-v${VER_BAT}-x86_64-unknown-linux-musl.tar.gz"
+        else
+          url="https://github.com/sharkdp/bat/releases/download/v${VER_BAT}/bat-v${VER_BAT}-aarch64-unknown-linux-gnu.tar.gz"
+        fi
+        ;;
+      ripgrep)
+        bin_name="rg"
+        if [[ "$ARCH_RUST" == "x86_64" ]]; then
+          url="https://github.com/BurntSushi/ripgrep/releases/download/${VER_RIPGREP}/ripgrep-${VER_RIPGREP}-x86_64-unknown-linux-musl.tar.gz"
+        else
+          url="https://github.com/BurntSushi/ripgrep/releases/download/${VER_RIPGREP}/ripgrep-${VER_RIPGREP}-aarch64-unknown-linux-gnu.tar.gz"
+        fi
+        ;;
+    esac
+  elif [[ "$IS_MACOS" -eq 1 ]]; then
+    case "$tool" in
+      fzf)
+        url="https://github.com/junegunn/fzf/releases/download/v${VER_FZF}/fzf-${VER_FZF}-darwin_${ARCH_GO}.tar.gz"
+        ;;
+      zoxide)
+        url="https://github.com/ajeetdsouza/zoxide/releases/download/v${VER_ZOXIDE}/zoxide-${VER_ZOXIDE}-${ARCH_RUST}-apple-darwin.tar.gz"
+        ;;
+      ripgrep)
+        bin_name="rg"
+        url="https://github.com/BurntSushi/ripgrep/releases/download/${VER_RIPGREP}/ripgrep-${VER_RIPGREP}-${ARCH_RUST}-apple-darwin.tar.gz"
+        ;;
+      bat)
+        if [[ "$ARCH_RUST" == "x86_64" ]]; then
+          url="https://github.com/sharkdp/bat/releases/download/v${VER_BAT}/bat-v${VER_BAT}-x86_64-apple-darwin.tar.gz"
+        else
+          echo "Note: bat has no direct macOS arm64 tarball; install Homebrew or use cat fallback." >&2
+          return 0
+        fi
+        ;;
+      eza)
+        echo "Note: eza on macOS requires Homebrew (brew install eza); using colored ls fallback." >&2
+        return 0
+        ;;
+    esac
+  fi
 
-  # macOS Terminal.app / iTerm2 and Git Bash launch login shells reading ~/.bash_profile
-  if [[ "$IS_MACOS" -eq 1 ]] || [[ "$IS_GITBASH" -eq 1 ]]; then
-    local bp_block
-    bp_block="$(cat <<'EOF'
-if [ -f "$HOME/.bashrc" ]; then
-  . "$HOME/.bashrc"
-fi
-EOF
-)"
-    upsert_block "$HOME/.bash_profile" "$BP_MARKER_START" "$BP_MARKER_END" ".bashrc" "$bp_block"
+  if [[ -n "$url" ]]; then
+    install_tarball_binary "$tool" "$bin_name" "$url"
   fi
 }
 
-configure_zsh() {
-  local zdot="${ZDOTDIR:-$HOME}"
-  local zsh_block
-  zsh_block="$(cat <<'EOF'
-if [[ -o interactive ]] && [[ "${TERM:-}" != "dumb" ]]; then
-  if [[ -d "$HOME/.local/bin" ]] && [[ ":$PATH:" != *":$HOME/.local/bin:"* ]]; then
-    export PATH="$HOME/.local/bin:$PATH"
-  fi
-  if [[ -d "/opt/homebrew/bin" ]] && [[ ":$PATH:" != *":/opt/homebrew/bin:"* ]]; then
-    export PATH="/opt/homebrew/bin:$PATH"
-  fi
-  if [[ -z "${STARSHIP_CONFIG:-}" ]] && [[ "${TERM_PROGRAM:-}" == "Apple_Terminal" || "${TERM:-}" == "linux" ]]; then
-    if [[ -f "${XDG_CONFIG_HOME:-$HOME/.config}/starship.plain.toml" ]]; then
-      export STARSHIP_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/starship.plain.toml"
-    fi
-  fi
-  if command -v starship >/dev/null 2>&1; then
-    eval "$(starship init zsh)"
-  fi
-fi
-EOF
-)"
-  upsert_block "$zdot/.zshrc" "$MARKER_START" "$MARKER_END" "starship init zsh" "$zsh_block"
+install_cli_tools() {
+  local tools=""
+  case "$TIER" in
+    full) tools="fzf zoxide eza bat ripgrep" ;;
+    standard) tools="fzf zoxide" ;;
+    minimal) return 0 ;;
+  esac
+
+  local t
+  for t in $tools; do
+    install_single_tool "$t"
+  done
 }
 
-configure_fish() {
-  local fish_config="$CONFIG_HOME/fish/config.fish"
-  local fish_block
-  fish_block="$(cat <<'EOF'
-if test -d "$HOME/.local/bin"
-    if functions -q fish_add_path
-        fish_add_path -g "$HOME/.local/bin"
-    else if not contains "$HOME/.local/bin" $PATH
-        set -gx PATH "$HOME/.local/bin" $PATH
-    end
-end
-if test -z "$STARSHIP_CONFIG"; and begin; test "$TERM_PROGRAM" = "Apple_Terminal"; or test "$TERM" = "linux"; end
-    set -l _tk_cfg_home "$HOME/.config"
-    if set -q XDG_CONFIG_HOME; and test -n "$XDG_CONFIG_HOME"
-        set _tk_cfg_home "$XDG_CONFIG_HOME"
-    end
-    if test -f "$_tk_cfg_home/starship.plain.toml"
-        set -gx STARSHIP_CONFIG "$_tk_cfg_home/starship.plain.toml"
-    end
-end
-if status is-interactive; and test "$TERM" != "dumb"; and type -q starship
-    starship init fish | source
-end
-EOF
-)"
-  upsert_block "$fish_config" "$MARKER_START" "$MARKER_END" "starship init fish" "$fish_block"
+# 4. Install lightweight Zsh plugins as flat tarballs (no git / no plugin manager)
+install_zsh_plugin_tarball() {
+  local name="$1"
+  local url="$2"
+  local check_file="$3"
+
+  local p
+  for p in \
+    "$TERMKIT_PLUGIN_DIR/$name/$check_file" \
+    "/opt/homebrew/share/$name/$check_file" \
+    "/usr/local/share/$name/$check_file" \
+    "/usr/share/$name/$check_file"; do
+    if [[ -r "$p" ]]; then
+      return 0
+    fi
+  done
+
+  ensure_temp_dir
+  local arc="$TEMP_DIR/plugin-${name}.tar.gz"
+  local ex_dir="$TEMP_DIR/plugin-ex-${name}"
+  rm -rf "$ex_dir"
+  mkdir -p "$ex_dir" "$TERMKIT_PLUGIN_DIR"
+
+  echo "Installing Zsh plugin: $name..."
+  if ! download_to "$url" "$arc"; then
+    echo "Warning: failed to download $name; skipping." >&2
+    return 0
+  fi
+  if ! tar -xzf "$arc" -C "$ex_dir" 2>/dev/null; then
+    echo "Warning: failed to extract $name; skipping." >&2
+    return 0
+  fi
+  local top_dir
+  top_dir="$(find "$ex_dir" -mindepth 1 -maxdepth 1 -type d | head -n 1 || true)"
+  if [[ -n "$top_dir" ]] && [[ -f "$top_dir/$check_file" ]]; then
+    rm -rf "$TERMKIT_PLUGIN_DIR/$name"
+    mv "$top_dir" "$TERMKIT_PLUGIN_DIR/$name"
+  fi
+}
+
+install_zsh_plugins() {
+  [[ "$TIER" == "minimal" || "$NO_ZSH_PLUGINS" -eq 1 ]] && return 0
+  install_zsh_plugin_tarball \
+    "zsh-autosuggestions" \
+    "https://github.com/zsh-users/zsh-autosuggestions/archive/refs/tags/${VER_ZSH_AS}.tar.gz" \
+    "zsh-autosuggestions.zsh"
+  install_zsh_plugin_tarball \
+    "zsh-syntax-highlighting" \
+    "https://github.com/zsh-users/zsh-syntax-highlighting/archive/refs/tags/${VER_ZSH_SH}.tar.gz" \
+    "zsh-syntax-highlighting.zsh"
 }
 
 should_configure_bash() {
@@ -489,6 +803,62 @@ should_configure_fish() {
   command -v fish >/dev/null 2>&1 || [[ -f "$CONFIG_HOME/fish/config.fish" ]]
 }
 
+if [[ "$NO_INSTALL" -eq 0 ]]; then
+  install_starship
+  if [[ "$NO_TOOLS" -eq 0 ]]; then
+    install_cli_tools
+  fi
+  if should_configure_zsh; then
+    install_zsh_plugins
+  fi
+fi
+
+# 5. Neutralize conflicting prompt lines & write thin 3-line rc hooks
+PLAIN_EXPORT_POSIX=""
+PLAIN_EXPORT_FISH=""
+if [[ "$PLAIN_MODE" -eq 1 ]]; then
+  PLAIN_EXPORT_POSIX="export TERMKIT_PLAIN=1
+"
+  PLAIN_EXPORT_FISH="set -gx TERMKIT_PLAIN 1
+"
+fi
+
+configure_bash() {
+  disable_conflicting_prompts "$HOME/.bashrc" "posix"
+  local block="${PLAIN_EXPORT_POSIX}[ -r \"\${XDG_CONFIG_HOME:-\$HOME/.config}/termkit/init.bash\" ] && . \"\${XDG_CONFIG_HOME:-\$HOME/.config}/termkit/init.bash\""
+  upsert_block "$HOME/.bashrc" "$MARKER_START" "$MARKER_END" "$block"
+
+  if [[ "$IS_MACOS" -eq 1 ]] || [[ "$IS_GITBASH" -eq 1 ]]; then
+    if [[ ! -f "$HOME/.bash_profile" ]] || ! grep -Fq ".bashrc" "$HOME/.bash_profile"; then
+      local bp_block
+      bp_block="$(cat <<'EOF'
+if [ -f "$HOME/.bashrc" ]; then
+  . "$HOME/.bashrc"
+fi
+EOF
+)"
+      upsert_block "$HOME/.bash_profile" "$BP_MARKER_START" "$BP_MARKER_END" "$bp_block"
+    fi
+  fi
+}
+
+configure_zsh() {
+  local zdot="${ZDOTDIR:-$HOME}"
+  disable_conflicting_prompts "$zdot/.zshrc" "posix"
+  local block="${PLAIN_EXPORT_POSIX}[[ -r \"\${XDG_CONFIG_HOME:-\$HOME/.config}/termkit/init.zsh\" ]] && source \"\${XDG_CONFIG_HOME:-\$HOME/.config}/termkit/init.zsh\""
+  upsert_block "$zdot/.zshrc" "$MARKER_START" "$MARKER_END" "$block"
+}
+
+configure_fish() {
+  local fish_config="$CONFIG_HOME/fish/config.fish"
+  disable_conflicting_prompts "$fish_config" "fish"
+  local block="${PLAIN_EXPORT_FISH}test -r \"\$HOME/.config/termkit/init.fish\"; and source \"\$HOME/.config/termkit/init.fish\""
+  if [[ -n "${XDG_CONFIG_HOME:-}" ]]; then
+    block="${PLAIN_EXPORT_FISH}test -r \"${CONFIG_HOME}/termkit/init.fish\"; and source \"${CONFIG_HOME}/termkit/init.fish\""
+  fi
+  upsert_block "$fish_config" "$MARKER_START" "$MARKER_END" "$block"
+}
+
 if should_configure_bash; then
   configure_bash
 fi
@@ -499,7 +869,15 @@ if should_configure_fish; then
   configure_fish
 fi
 
+# Clear stale init cache so next shell open generates fresh cached hooks
+rm -rf "$TERMKIT_CACHE_DIR"
+
 echo ""
-echo "Starship config installed ($CONFIG_NAME): $TARGET_CONFIG"
-echo "Backup stamp: $STAMP"
-echo "Reopen your terminal (zsh / bash / fish / VS Code / Termius) to apply."
+echo "TermKit installed! (tier: $TIER, prompt: $CONFIG_NAME)"
+echo "  Config : $TARGET_CONFIG & $TERMKIT_CFG_DIR/"
+echo "  Backup : *.bak-$STAMP"
+if [[ "$DISABLED_TOTAL" -gt 0 ]]; then
+  echo "  Notice : Safely disabled $DISABLED_TOTAL conflicting prompt line(s)."
+fi
+echo "  Restore: curl -fsSL https://raw.githubusercontent.com/${DEFAULT_REPO}/${DEFAULT_BRANCH}/install.sh | bash -s -- --uninstall"
+echo "  Help   : Reopen your terminal and run 'tkhelp' for the 1-page cheat sheet."

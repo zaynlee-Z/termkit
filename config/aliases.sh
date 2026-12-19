@@ -1,0 +1,136 @@
+# TermKit curated aliases & helpers for Bash (3.2+) and Zsh.
+# Rule: NEVER override system primitives (ls, cat, cd, rm, grep, find) so scripts & AI tools stay safe.
+
+_termkit_is_plain() {
+  [ "${TERMKIT_PLAIN:-0}" = "1" ] \
+    || [ "${TERM_PROGRAM:-}" = "Apple_Terminal" ] \
+    || [ "${TERM:-}" = "linux" ] \
+    || [ "${STARSHIP_CONFIG:-}" = "${XDG_CONFIG_HOME:-$HOME/.config}/starship.plain.toml" ]
+}
+
+_termkit_eza_icon_flag() {
+  if _termkit_is_plain; then
+    printf '%s' "--icons=never"
+  else
+    printf '%s' "--icons=auto"
+  fi
+}
+
+# --- Listing & Viewing (ll, la, lt, bcat) ---
+ll() {
+  if command -v eza >/dev/null 2>&1; then
+    eza -lh --group-directories-first --git "$(_termkit_eza_icon_flag)" "$@"
+  elif [ "$(uname -s 2>/dev/null)" = "Darwin" ]; then
+    command ls -lhG "$@"
+  else
+    command ls -lh --color=auto "$@"
+  fi
+}
+
+la() {
+  if command -v eza >/dev/null 2>&1; then
+    eza -lah --group-directories-first --git "$(_termkit_eza_icon_flag)" "$@"
+  elif [ "$(uname -s 2>/dev/null)" = "Darwin" ]; then
+    command ls -lAhG "$@"
+  else
+    command ls -lAh --color=auto "$@"
+  fi
+}
+
+lt() {
+  if command -v eza >/dev/null 2>&1; then
+    eza --tree --level=2 --group-directories-first -I .git "$(_termkit_eza_icon_flag)" "$@"
+  elif command -v tree >/dev/null 2>&1; then
+    tree -L 2 -I .git "$@"
+  else
+    command find "${1:-.}" -maxdepth 2 -not -path '*/.*'
+  fi
+}
+
+bcat() {
+  if command -v bat >/dev/null 2>&1; then
+    bat --paging=auto --style=changes,header "$@"
+  elif command -v batcat >/dev/null 2>&1; then
+    batcat --paging=auto --style=changes,header "$@"
+  else
+    command cat "$@"
+  fi
+}
+
+# Debian/Ubuntu installs bat as batcat; provide a clean shim if bat is absent.
+if ! command -v bat >/dev/null 2>&1 && command -v batcat >/dev/null 2>&1; then
+  alias bat='batcat'
+fi
+
+# --- Navigation (.., ...) ---
+alias ..='cd ..'
+alias ...='cd ../..'
+
+# --- Quick Utilities (mkcd, ff, ports) ---
+mkcd() {
+  if [ $# -eq 0 ]; then
+    echo "Usage: mkcd <dir>" >&2
+    return 1
+  fi
+  mkdir -p -- "$1" && cd -- "$1"
+}
+
+ff() {
+  if [ $# -eq 0 ]; then
+    echo "Usage: ff <name-pattern>" >&2
+    return 1
+  fi
+  if command -v rg >/dev/null 2>&1; then
+    rg --files --hidden -g '!.git' | rg -i -- "$1"
+  else
+    command find . -not -path '*/.git/*' -iname "*$1*" 2>/dev/null
+  fi
+}
+
+ports() {
+  if [ "$(uname -s 2>/dev/null)" = "Darwin" ]; then
+    lsof -iTCP -sTCP:LISTEN -P -n
+  elif command -v ss >/dev/null 2>&1; then
+    ss -tulpn
+  elif command -v netstat >/dev/null 2>&1; then
+    netstat -tulpn
+  else
+    echo "ports: neither ss, lsof, nor netstat is available" >&2
+    return 1
+  fi
+}
+
+# --- Read-Only Git Inspection (gst, gd, gds, glog) ---
+gst() { git status -sb "$@"; }
+gd() { git diff "$@"; }
+gds() { git diff --staged "$@"; }
+glog() { git log --oneline --graph --decorate -n 20 "$@"; }
+
+# --- Built-in Quick Reference ---
+tkhelp() {
+  cat <<'EOF'
+TermKit Quick Reference (system primitives ls/cat/cd/rm/grep/find are untouched)
+
+  View & List
+    ll [path]     Long list with sizes & git status (eza -> ls)
+    la [path]     Long list including hidden files  (eza -> ls -A)
+    lt [path]     2-level directory tree            (eza -> tree -> find)
+    bcat <file>   Syntax-highlighted copy-safe view (bat/batcat -> cat)
+
+  Navigation & Search
+    .. / ...      Up 1 / 2 directories
+    z / zi        Smart directory jump / interactive picker (zoxide)
+    Ctrl+R / T    Fuzzy command history / file finder       (fzf)
+    mkcd <dir>    Create directory and cd into it
+    ff <pattern>  Fast filename search (rg -> find)
+    ports         List listening TCP ports (lsof / ss / netstat)
+
+  Git (read-only)
+    gst           git status -sb
+    gd / gds      git diff / git diff --staged
+    glog          Compact 20-commit graph log
+
+  Maintenance
+    Uninstall / restore: curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install.sh | bash -s -- --uninstall
+EOF
+}

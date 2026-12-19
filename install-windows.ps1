@@ -1,11 +1,14 @@
 [CmdletBinding()]
 param(
+    [ValidateSet("Full", "Standard", "Minimal")]
+    [string]$Tier = "Full",
     [string]$WslDistro,
     [switch]$AllWsl,
     [switch]$SkipWsl,
     [switch]$InitWsl,
-    [switch]$InstallStarship,
     [switch]$Plain,
+    [switch]$NoTools,
+    [switch]$NoInstall,
     [switch]$ConfigureGitBash,
     [switch]$Uninstall
 )
@@ -15,41 +18,46 @@ $ErrorActionPreference = "Stop"
 $defaultRepo = if ($env:TERMKIT_REPO) { $env:TERMKIT_REPO } else { "zaynlee-Z/termkit" }
 $defaultBranch = if ($env:TERMKIT_BRANCH) { $env:TERMKIT_BRANCH } else { "master" }
 if ($env:TERMKIT_PLAIN -eq "1") { $Plain = $true }
+if ($env:TERMKIT_TIER -in @("Full", "Standard", "Minimal")) { $Tier = $env:TERMKIT_TIER }
 
 $markerStart = "# >>> termkit-starship >>>"
 $markerEnd = "# <<< termkit-starship <<<"
+$disabledTag = "# [termkit-disabled] "
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
 
 $configName = if ($Plain) { "starship.plain.toml" } else { "starship.toml" }
-$configPath = Join-Path $HOME ".config\starship.toml"
-$configDir = Split-Path -Parent $configPath
+$configDir = Join-Path $HOME ".config"
+$configPath = Join-Path $configDir "starship.toml"
+$plainPath = Join-Path $configDir "starship.plain.toml"
+$termkitCfgDir = Join-Path $configDir "termkit"
+$termkitCacheDir = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA "termkit\cache" } else { Join-Path $HOME ".cache\termkit\init" }
 
-$profileBody = @'
-if ($Host.Name -ne 'Windows PowerShell ISE Host') {
-    $env:STARSHIP_CONFIG = Join-Path $HOME ".config\starship.toml"
-    if ($PSVersionTable.PSVersion.Major -lt 7) {
-        try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
-    }
-    $starshipPath = (Get-Command starship.exe -ErrorAction SilentlyContinue).Source
-    if (-not $starshipPath) {
-        $candidates = @()
-        if ($env:LOCALAPPDATA) { $candidates += Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Links\starship.exe" }
-        if ($env:USERPROFILE) {
-            $candidates += Join-Path $env:USERPROFILE "scoop\apps\starship\current\starship.exe"
-            $candidates += Join-Path $env:USERPROFILE ".cargo\bin\starship.exe"
-        }
-        if ($env:SCOOP) { $candidates += Join-Path $env:SCOOP "apps\starship\current\starship.exe" }
-        if ($env:SCOOP_GLOBAL) { $candidates += Join-Path $env:SCOOP_GLOBAL "apps\starship\current\starship.exe" }
-        if ($env:ProgramFiles) { $candidates += Join-Path $env:ProgramFiles "starship\bin\starship.exe" }
-        if ($env:ChocolateyInstall) { $candidates += Join-Path $env:ChocolateyInstall "bin\starship.exe" }
-        $starshipPath = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-    }
-    if ($starshipPath) {
-        Invoke-Expression (& $starshipPath init powershell --print-full-init | Out-String)
+$disabledTotal = 0
+$tempRoot = $null
+
+function Ensure-TempRoot {
+    if (-not $script:tempRoot) {
+        $script:tempRoot = Join-Path ([IO.Path]::GetTempPath()) "termkit-$stamp-$PID"
+        New-Item -ItemType Directory -Path $script:tempRoot -Force | Out-Null
     }
 }
-'@
-$profileBlock = $markerStart + [Environment]::NewLine + $profileBody + [Environment]::NewLine + $markerEnd
+
+function Resolve-RepoFile([string]$RelPath) {
+    $winRel = $RelPath -replace '/', '\'
+    if ($PSScriptRoot) {
+        $local = Join-Path $PSScriptRoot $winRel
+        if (Test-Path -LiteralPath $local) { return $local }
+    }
+    Ensure-TempRoot
+    $rawBase = if ($env:TERMKIT_RAW_BASE) { $env:TERMKIT_RAW_BASE } else { "https://raw.githubusercontent.com/$defaultRepo/$defaultBranch" }
+    $dest = Join-Path $script:tempRoot $winRel
+    New-Item -ItemType Directory -Path (Split-Path -Parent $dest) -Force | Out-Null
+    if ($PSVersionTable.PSVersion.Major -lt 7) {
+        try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
+    }
+    Invoke-WebRequest -UseBasicParsing -Uri "$rawBase/$RelPath" -OutFile $dest
+    return $dest
+}
 
 function Read-TextWithEncoding([string]$Path) {
     $sr = [IO.StreamReader]::new($Path, [Text.UTF8Encoding]::new($false), $true)
@@ -68,6 +76,77 @@ function Strip-MarkerBlock([string]$Text, [string]$StartMarker, [string]$EndMark
     return [Regex]::Replace($Text, $pattern, "")
 }
 
+# Syntax-safe reversible neutralizer for conflicting PowerShell prompt hooks
+function Disable-ConflictingPrompts([string]$Path) {
+    if (-not (Test-Path -LiteralPath $Path)) { return }
+    $info = Read-TextWithEncoding $Path
+    $lines = $info.Content -split "\r?\n"
+    $out = New-Object System.Collections.Generic.List[string]
+    $inTk = $false
+    $changed = 0
+
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        $line = $lines[$i]
+        if ($line -eq $markerStart) { $inTk = $true; $out.Add($line); continue }
+        if ($line -eq $markerEnd) { $inTk = $false; $out.Add($line); continue }
+        if ($inTk) { $out.Add($line); continue }
+
+        if ($line -match '^\s*#' -or $line.Contains("[termkit-disabled]")) {
+            $out.Add($line)
+            continue
+        }
+
+        if ($line -match '(oh-my-posh\s+init|Set-PoshPrompt|starship(\.exe)?\s+init\s+powershell)') {
+            # Skip multi-line continuations or inline brace blocks to avoid syntax errors
+            if ($line -match '(`|\|)\s*$' -or ($line -match '\{' -and $line -notmatch '\}') -or ($line -match '\}' -and $line -notmatch '\{')) {
+                Write-Warning "Skipped complex prompt line $($i + 1) in ${Path}: $line"
+                $out.Add($line)
+                continue
+            }
+            $indent = ""
+            if ($line -match '^(\s*)') { $indent = $Matches[1] }
+            $body = $line.Substring($indent.Length)
+            $out.Add($indent + $disabledTag + $body)
+            $changed++
+        }
+        else {
+            $out.Add($line)
+        }
+    }
+
+    if ($changed -gt 0) {
+        Copy-Item -LiteralPath $Path -Destination "$Path.bak-$stamp" -Force
+        [IO.File]::WriteAllText($Path, ($out -join [Environment]::NewLine), $info.Encoding)
+        $script:disabledTotal += $changed
+        Write-Host "Disabled $changed conflicting prompt line(s) in: $Path (reversible via -Uninstall)"
+    }
+}
+
+function Restore-DisabledPrompts([string]$Path) {
+    if (-not (Test-Path -LiteralPath $Path)) { return }
+    $info = Read-TextWithEncoding $Path
+    if (-not $info.Content.Contains("[termkit-disabled]")) { return }
+
+    $lines = $info.Content -split "\r?\n"
+    $out = New-Object System.Collections.Generic.List[string]
+    foreach ($line in $lines) {
+        $indent = ""
+        if ($line -match '^(\s*)') { $indent = $Matches[1] }
+        $rest = $line.Substring($indent.Length)
+        if ($rest.StartsWith($disabledTag)) {
+            $out.Add($indent + $rest.Substring($disabledTag.Length))
+        }
+        else {
+            $out.Add($line)
+        }
+    }
+    [IO.File]::WriteAllText($Path, ($out -join [Environment]::NewLine), $info.Encoding)
+}
+
+$plainLine = if ($Plain) { '$env:TERMKIT_PLAIN = "1"' + [Environment]::NewLine } else { "" }
+$profileBody = $plainLine + '$_tkInit = Join-Path $HOME ".config\termkit\init.ps1"; if (Test-Path -LiteralPath $_tkInit) { . $_tkInit }'
+$profileBlock = $markerStart + [Environment]::NewLine + $profileBody + [Environment]::NewLine + $markerEnd
+
 function Ensure-Profile([string]$Path) {
     $dir = Split-Path -Parent $Path
     New-Item -ItemType Directory -Path $dir -Force | Out-Null
@@ -78,6 +157,7 @@ function Ensure-Profile([string]$Path) {
         return
     }
 
+    Disable-ConflictingPrompts $Path
     $info = Read-TextWithEncoding $Path
     $text = $info.Content
     $encoding = $info.Encoding
@@ -87,31 +167,56 @@ function Ensure-Profile([string]$Path) {
         $cleaned = (Strip-MarkerBlock $text $markerStart $markerEnd).TrimEnd()
         $updated = if ($cleaned) { $cleaned + [Environment]::NewLine + [Environment]::NewLine + $profileBlock + [Environment]::NewLine } else { $profileBlock + [Environment]::NewLine }
         [IO.File]::WriteAllText($Path, $updated, $encoding)
-        Write-Host "Updated Starship block in: $Path"
-        return
-    }
-
-    if ($text -match "starship init powershell") {
-        Write-Host "Existing manual Starship init found in $Path; skipped to avoid duplicates."
+        Write-Host "Updated TermKit block in: $Path"
         return
     }
 
     Copy-Item -LiteralPath $Path -Destination "$Path.bak-$stamp" -Force
     $sep = if ($text.Length -gt 0 -and -not $text.EndsWith("`n")) { [Environment]::NewLine + [Environment]::NewLine } elseif ($text.Length -gt 0) { [Environment]::NewLine } else { "" }
     [IO.File]::WriteAllText($Path, $text + $sep + $profileBlock + [Environment]::NewLine, $encoding)
-    Write-Host "Added Starship to: $Path"
+    Write-Host "Configured: $Path"
 }
 
 function Remove-ProfileBlock([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path)) { return }
     $info = Read-TextWithEncoding $Path
-    if (-not $info.Content.Contains($markerStart)) { return }
+    $hasM = $info.Content.Contains($markerStart)
+    $hasD = $info.Content.Contains("[termkit-disabled]")
+    if (-not $hasM -and -not $hasD) { return }
 
     Copy-Item -LiteralPath $Path -Destination "$Path.bak-$stamp" -Force
-    $cleaned = (Strip-MarkerBlock $info.Content $markerStart $markerEnd).TrimEnd()
-    if ($cleaned) { $cleaned += [Environment]::NewLine }
-    [IO.File]::WriteAllText($Path, $cleaned, $info.Encoding)
-    Write-Host "Removed Starship block from: $Path"
+    if ($hasM) {
+        $cleaned = (Strip-MarkerBlock $info.Content $markerStart $markerEnd).TrimEnd()
+        if ($cleaned) { $cleaned += [Environment]::NewLine }
+        [IO.File]::WriteAllText($Path, $cleaned, $info.Encoding)
+    }
+    if ($hasD) {
+        Restore-DisabledPrompts $Path
+    }
+    Write-Host "Restored & cleaned: $Path"
+}
+
+function Install-WinPackage([string]$ExeName, [string]$WingetId, [string]$ScoopPkg) {
+    if (Get-Command $ExeName -ErrorAction SilentlyContinue) { return }
+    if ($env:LOCALAPPDATA -and (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Links\$ExeName"))) { return }
+
+    if (Get-Command winget.exe -ErrorAction SilentlyContinue) {
+        Write-Host "Installing $WingetId via winget..."
+        & winget.exe install --id $WingetId -e --accept-source-agreements --accept-package-agreements
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning "winget install $WingetId exited with code $LASTEXITCODE (fallback will be used if missing)."
+        }
+    }
+    elseif (Get-Command scoop.exe -ErrorAction SilentlyContinue) {
+        Write-Host "Installing $ScoopPkg via scoop..."
+        & scoop.exe install $ScoopPkg
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning "scoop install $ScoopPkg exited with code $LASTEXITCODE (fallback will be used if missing)."
+        }
+    }
+    else {
+        Write-Warning "Neither winget nor scoop found; skipped $ExeName (graceful fallback active)."
+    }
 }
 
 $documents = [Environment]::GetFolderPath("MyDocuments")
@@ -127,102 +232,92 @@ if (Test-Path -LiteralPath $vscodeProfile) {
 }
 
 if ($Uninstall) {
-    foreach ($p in $profileTargets) {
-        Remove-ProfileBlock $p
+    foreach ($p in $profileTargets) { Remove-ProfileBlock $p }
+    if (Test-Path -LiteralPath $termkitCfgDir) {
+        Remove-Item -LiteralPath $termkitCfgDir -Recurse -Force
+        Write-Host "Removed: $termkitCfgDir"
     }
+    if (Test-Path -LiteralPath $termkitCacheDir) {
+        Remove-Item -LiteralPath $termkitCacheDir -Recurse -Force
+        Write-Host "Removed: $termkitCacheDir"
+    }
+    Write-Host ""
     Write-Host "Uninstall complete (backups stamped $stamp). Config left at: $configPath"
     return
 }
 
-# 1. Resolve source config (local repo or remote download for irm | iex)
-$tempFile = $null
-$sourceConfig = $null
-if ($PSScriptRoot) {
-    $candidate = Join-Path $PSScriptRoot $configName
-    if (Test-Path -LiteralPath $candidate) {
-        $sourceConfig = $candidate
-    }
-}
-
-if (-not $sourceConfig) {
-    $rawBase = if ($env:TERMKIT_RAW_BASE) { $env:TERMKIT_RAW_BASE } else { "https://raw.githubusercontent.com/$defaultRepo/$defaultBranch" }
-    $tempFile = Join-Path ([IO.Path]::GetTempPath()) "termkit-$stamp-$configName"
-    Write-Host "Downloading $configName from $rawBase..."
-    if ($PSVersionTable.PSVersion.Major -lt 7) {
-        try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
-    }
-    Invoke-WebRequest -UseBasicParsing -Uri "$rawBase/$configName" -OutFile $tempFile
-    $sourceConfig = $tempFile
-}
-
 try {
-    # 2. Optional Starship installation
-    if ($InstallStarship -and -not (Get-Command starship.exe -ErrorAction SilentlyContinue)) {
-        if (Get-Command winget.exe -ErrorAction SilentlyContinue) {
-            winget install --id Starship.Starship -e --accept-source-agreements --accept-package-agreements
-            if ($LASTEXITCODE -ne 0) {
-                Write-Warning "winget exited with code $LASTEXITCODE. If Starship is already installed, you can ignore this."
+    # 1. Install Starship + optional CLI tools by tier
+    if (-not $NoInstall) {
+        Install-WinPackage "starship.exe" "Starship.Starship" "starship"
+        if (-not $NoTools) {
+            if ($Tier -in @("Full", "Standard")) {
+                Install-WinPackage "fzf.exe" "junegunn.fzf" "fzf"
+                Install-WinPackage "zoxide.exe" "ajeetdsouza.zoxide" "zoxide"
             }
-        }
-        elseif (Get-Command scoop.exe -ErrorAction SilentlyContinue) {
-            scoop install starship
-            if ($LASTEXITCODE -ne 0) {
-                Write-Warning "scoop exited with code $LASTEXITCODE."
+            if ($Tier -eq "Full") {
+                Install-WinPackage "eza.exe" "eza-community.eza" "eza"
+                Install-WinPackage "bat.exe" "sharkdp.bat" "bat"
+                Install-WinPackage "rg.exe" "BurntSushi.ripgrep.MSVC" "ripgrep"
             }
-        }
-        else {
-            Write-Warning "Starship is not installed and neither winget nor scoop was found. Install Starship manually, then reopen your terminal."
         }
     }
 
-    # 3. Deploy starship.toml with backup
-    New-Item -ItemType Directory -Path $configDir -Force | Out-Null
+    # 2. Deploy Starship & TermKit modular configs
+    $sourceConfig = Resolve-RepoFile $configName
+    New-Item -ItemType Directory -Path $configDir, $termkitCfgDir -Force | Out-Null
+
     if (Test-Path -LiteralPath $configPath) {
         Copy-Item -LiteralPath $configPath -Destination "$configPath.bak-$stamp" -Force
     }
     Copy-Item -LiteralPath $sourceConfig -Destination $configPath -Force
 
-    # 4. Configure PowerShell profiles
+    if (-not $Plain) {
+        $sourcePlain = Resolve-RepoFile "starship.plain.toml"
+        Copy-Item -LiteralPath $sourcePlain -Destination $plainPath -Force
+    }
+
+    foreach ($rel in @("config/init.ps1", "config/aliases.ps1")) {
+        $src = Resolve-RepoFile $rel
+        $dest = Join-Path $termkitCfgDir (Split-Path -Leaf $rel)
+        Copy-Item -LiteralPath $src -Destination $dest -Force
+    }
+
+    # 3. Configure PowerShell profiles
     foreach ($p in $profileTargets) {
         Ensure-Profile $p
     }
 
-    # 5. Optional Git Bash configuration
+    # Clear stale init cache
+    if (Test-Path -LiteralPath $termkitCacheDir) {
+        Remove-Item -LiteralPath $termkitCacheDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    # 4. Optional Git Bash configuration
     if ($ConfigureGitBash) {
+        foreach ($rel in @("config/init.bash", "config/aliases.sh")) {
+            $src = Resolve-RepoFile $rel
+            $dest = Join-Path $termkitCfgDir (Split-Path -Leaf $rel)
+            Copy-Item -LiteralPath $src -Destination $dest -Force
+        }
         $gitBashRc = Join-Path $HOME ".bashrc"
-        $gitBashBody = @'
-case $- in
-  *i*)
-    if [ "${TERM:-}" != "dumb" ] && command -v starship >/dev/null 2>&1; then
-      eval "$(starship init bash)"
-    fi
-    ;;
-esac
-'@
-        $gitBashBlockLf = (($markerStart + "`n" + $gitBashBody + "`n" + $markerEnd) -replace "`r`n", "`n") + "`n"
+        $gbBody = '[ -r "${XDG_CONFIG_HOME:-$HOME/.config}/termkit/init.bash" ] && . "${XDG_CONFIG_HOME:-$HOME/.config}/termkit/init.bash"'
+        $gbBlockLf = ($markerStart + "`n" + $gbBody + "`n" + $markerEnd) + "`n"
         if (Test-Path -LiteralPath $gitBashRc) {
             $rcText = [IO.File]::ReadAllText($gitBashRc)
-            if ($rcText.Contains($markerStart)) {
-                Copy-Item -LiteralPath $gitBashRc -Destination "$gitBashRc.bak-$stamp" -Force
-                $cleaned = (Strip-MarkerBlock $rcText $markerStart $markerEnd).TrimEnd() -replace "`r`n", "`n"
-                $newContent = if ($cleaned) { $cleaned + "`n`n" + $gitBashBlockLf } else { $gitBashBlockLf }
-                [IO.File]::WriteAllText($gitBashRc, $newContent, [Text.UTF8Encoding]::new($false))
-                Write-Host "Updated Git Bash config: $gitBashRc"
-            }
-            elseif ($rcText -notmatch "starship init bash") {
-                Copy-Item -LiteralPath $gitBashRc -Destination "$gitBashRc.bak-$stamp" -Force
-                $base = ($rcText.TrimEnd() -replace "`r`n", "`n")
-                [IO.File]::WriteAllText($gitBashRc, $base + "`n`n" + $gitBashBlockLf, [Text.UTF8Encoding]::new($false))
-                Write-Host "Configured Git Bash: $gitBashRc"
-            }
+            Copy-Item -LiteralPath $gitBashRc -Destination "$gitBashRc.bak-$stamp" -Force
+            $cleaned = (Strip-MarkerBlock $rcText $markerStart $markerEnd).TrimEnd() -replace "`r`n", "`n"
+            $newContent = if ($cleaned) { $cleaned + "`n`n" + $gbBlockLf } else { $gbBlockLf }
+            [IO.File]::WriteAllText($gitBashRc, $newContent, [Text.UTF8Encoding]::new($false))
+            Write-Host "Configured Git Bash: $gitBashRc"
         }
         else {
-            [IO.File]::WriteAllText($gitBashRc, $gitBashBlockLf, [Text.UTF8Encoding]::new($false))
+            [IO.File]::WriteAllText($gitBashRc, $gbBlockLf, [Text.UTF8Encoding]::new($false))
             Write-Host "Created Git Bash config: $gitBashRc"
         }
     }
 
-    # 6. Sync WSL (filtering out Docker/Rancher/Podman helper distros)
+    # 5. Sync WSL (copies both starship.toml and starship.plain.toml with backup; filters docker-desktop)
     if (-not $SkipWsl -and (Get-Command wsl.exe -ErrorAction SilentlyContinue)) {
         $ignoredDistros = @("docker-desktop", "docker-desktop-data", "rancher-desktop", "rancher-desktop-data", "podman-machine-default")
         $rawDistros = @(wsl.exe -l -q 2>$null | ForEach-Object { ($_ -replace "`0", "").Trim() } | Where-Object { $_ })
@@ -230,23 +325,15 @@ esac
 
         $targets = @()
         if ($WslDistro) {
-            if ($rawDistros -contains $WslDistro) {
-                $targets = @($WslDistro)
-            }
-            else {
-                Write-Warning "WSL distro '$WslDistro' was not found. Available: $($validDistros -join ', ')"
-            }
+            if ($rawDistros -contains $WslDistro) { $targets = @($WslDistro) }
+            else { Write-Warning "WSL distro '$WslDistro' not found. Available: $($validDistros -join ', ')" }
         }
-        elseif ($AllWsl) {
-            $targets = $validDistros
-        }
-        elseif ($validDistros.Count -gt 0) {
-            $targets = @($validDistros[0])
-        }
+        elseif ($AllWsl) { $targets = $validDistros }
+        elseif ($validDistros.Count -gt 0) { $targets = @($validDistros[0]) }
 
         if ($targets.Count -gt 0) {
-            $bytes = [IO.File]::ReadAllBytes($sourceConfig)
-            $b64 = [Convert]::ToBase64String($bytes)
+            $b64Main = [Convert]::ToBase64String([IO.File]::ReadAllBytes($sourceConfig))
+            $b64Plain = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-RepoFile "starship.plain.toml")))
 
             foreach ($distro in $targets) {
                 $wslCmd = @"
@@ -254,8 +341,9 @@ cfg_dir="`${XDG_CONFIG_HOME:-`$HOME/.config}"
 cfg_file="`$cfg_dir/starship.toml"
 mkdir -p "`$cfg_dir"
 if [ -f "`$cfg_file" ]; then cp -f "`$cfg_file" "`$cfg_file.bak-$stamp"; fi
-printf '%s' '$b64' | base64 -d > "`$cfg_file"
-chmod 644 "`$cfg_file"
+printf '%s' '$b64Main' | base64 -d > "`$cfg_file"
+printf '%s' '$b64Plain' | base64 -d > "`$cfg_dir/starship.plain.toml"
+chmod 644 "`$cfg_file" "`$cfg_dir/starship.plain.toml"
 command -v starship >/dev/null 2>&1 || [ -x "`$HOME/.local/bin/starship" ] || echo "__STARSHIP_MISSING__"
 "@
                 $wslCmd = $wslCmd -replace "`r`n", "`n"
@@ -264,17 +352,21 @@ command -v starship >/dev/null 2>&1 || [ -x "`$HOME/.local/bin/starship" ] || ec
                     Write-Warning "Failed to update WSL distro '$distro': $wslOut"
                 }
                 else {
-                    Write-Host "Updated WSL config (with backup): $distro"
-                    if ($wslOut -match "__STARSHIP_MISSING__") {
-                        if ($InitWsl -and $PSScriptRoot -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot "install.sh"))) {
+                    Write-Host "Updated WSL prompt config (with backup): $distro"
+                    if ($InitWsl) {
+                        $tierFlag = "--" + $Tier.ToLower()
+                        $plainArg = if ($Plain) { "--plain" } else { "" }
+                        Write-Host "Running TermKit installer inside WSL '$distro'..."
+                        if ($PSScriptRoot -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot "install.sh"))) {
                             $wslRepoDir = (& wsl.exe -d $distro -- wslpath -a ($PSScriptRoot -replace '\\', '/')).Trim()
-                            $plainArg = if ($Plain) { "--plain" } else { "" }
-                            Write-Host "Initializing Starship inside WSL '$distro'..."
-                            & wsl.exe -d $distro -- bash -lc "cd '$wslRepoDir' && bash ./install.sh $plainArg"
+                            & wsl.exe -d $distro -- bash -lc "cd '$wslRepoDir' && bash ./install.sh $tierFlag $plainArg"
                         }
                         else {
-                            Write-Warning "Starship is not yet installed in WSL '$distro'. Run './install.sh' inside WSL (or rerun with -InitWsl)."
+                            & wsl.exe -d $distro -- bash -lc "curl -fsSL https://raw.githubusercontent.com/$defaultRepo/$defaultBranch/install.sh | bash -s -- $tierFlag $plainArg"
                         }
+                    }
+                    elseif ($wslOut -match "__STARSHIP_MISSING__") {
+                        Write-Warning "Starship is not yet installed in WSL '$distro'. Run './install.sh' inside WSL (or rerun with -InitWsl)."
                     }
                 }
             }
@@ -282,12 +374,17 @@ command -v starship >/dev/null 2>&1 || [ -x "`$HOME/.local/bin/starship" ] || ec
     }
 
     Write-Host ""
-    Write-Host "Starship config installed ($configName): $configPath"
-    Write-Host "Backup stamp: $stamp"
-    Write-Host "Reopen pwsh / WSL / VS Code / Termius tabs to apply."
+    Write-Host "TermKit installed! (Tier: $Tier, Prompt: $configName)"
+    Write-Host "  Config : $configPath & $termkitCfgDir\"
+    Write-Host "  Backup : *.bak-$stamp"
+    if ($disabledTotal -gt 0) {
+        Write-Host "  Notice : Safely disabled $disabledTotal conflicting prompt line(s)."
+    }
+    Write-Host "  Restore: .\install-windows.ps1 -Uninstall"
+    Write-Host "  Help   : Reopen pwsh / VS Code / Termius and run 'tkhelp' for the 1-page cheat sheet."
 }
 finally {
-    if ($tempFile -and (Test-Path -LiteralPath $tempFile)) {
-        Remove-Item -LiteralPath $tempFile -Force -ErrorAction SilentlyContinue
+    if ($tempRoot -and (Test-Path -LiteralPath $tempRoot)) {
+        Remove-Item -LiteralPath $tempRoot -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
