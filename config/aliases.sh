@@ -1,6 +1,13 @@
 # TermKit curated aliases & helpers for Bash (3.2+) and Zsh.
 # Rule: NEVER override system primitives (ls, cat, cd, rm, grep, find) so scripts & AI tools stay safe.
 
+# Clear any pre-existing aliases (e.g. Ubuntu/Debian default `alias ll='ls -alF'` or OMZ `gst`)
+# before defining functions, otherwise Bash/Zsh expands the alias and throws a syntax error on `name() {`.
+for _tk_fn in ll la lt bcat mkcd ff ports gst gd gds glog termkit; do
+  unalias "$_tk_fn" 2>/dev/null || true
+done
+unset _tk_fn
+
 _termkit_is_plain() {
   [ "${TERMKIT_PLAIN:-0}" = "1" ] \
     || [ "${TERM_PROGRAM:-}" = "Apple_Terminal" ] \
