@@ -52,17 +52,31 @@ function la --description "Long directory list with hidden files (eza -> ls -A)"
     end
 end
 
-function lt --description "Shallow 2-level tree (eza -> tree -> find)"
+function lt --description "Directory tree (default 2 levels; supports lt -3 / lt 3)"
+    set -l level 2
+    set -l rest $argv
+    if test (count $rest) -gt 0
+        if string match -qr '^-[1-9][0-9]*$' -- $rest[1]
+            set level (string sub -s 2 -- $rest[1])
+            set rest $rest[2..-1]
+        else if string match -qr '^[1-9][0-9]*$' -- $rest[1]
+            set level $rest[1]
+            set rest $rest[2..-1]
+        else if test "$rest[1]" = "-L"; and test (count $rest) -ge 2
+            set level $rest[2]
+            set rest $rest[3..-1]
+        end
+    end
     if type -q eza
-        _termkit_eza --tree --level=2 --group-directories-first -I .git $argv
+        _termkit_eza --tree --level=$level --group-directories-first -I .git $rest
     else if type -q tree
-        tree -L 2 -I .git $argv
+        tree -L $level -I .git $rest
     else
         set -l target "."
-        if test (count $argv) -gt 0
-            set target $argv[1]
+        if test (count $rest) -gt 0
+            set target $rest[1]
         end
-        command find $target -maxdepth 2 -not -path '*/.*'
+        command find $target -maxdepth $level -not -path '*/.*'
     end
 end
 
@@ -185,7 +199,7 @@ function _termkit_help_cn
     echo "    l  [路径]          紧凑横向多列网格              (eza -> ls -C)"
     echo "    ll [路径]          详情列表（不含隐藏文件）      (eza -> ls -lh)"
     echo "    la [路径]          详情列表（包含隐藏文件）      (eza -> ls -lAh)"
-    echo "    lt [路径]          2 层目录树（防刷屏）          (eza -> tree -> find)"
+    echo "    lt [-N] [路径]     目录树（默认 2 层，如 lt -3） (eza -> tree -> find)"
     echo "    bcat <文件>        语法高亮查看（无边框易复制）  (bat/batcat -> cat)"
     echo "    y  [路径]          交互式文件管理器（支持看图）  (yazi，按 q 退出并切目录)"
     echo ""
@@ -240,7 +254,7 @@ function termkit --description "TermKit CLI help, status, mode switching, and ca
             echo "    l  [path]          Compact horizontal grid list      (eza -> ls -C)"
             echo "    ll [path]          Long list with sizes & git status (eza -> ls)"
             echo "    la [path]          Long list including hidden files  (eza -> ls -A)"
-            echo "    lt [path]          2-level directory tree            (eza -> tree -> find)"
+            echo "    lt [-N] [path]     Directory tree (default 2, e.g. lt -3) (eza -> tree -> find)"
             echo "    bcat <file>        Syntax-highlighted copy-safe view (bat/batcat -> cat)"
             echo "    y  [path]          Interactive file & image manager  (yazi, cd on quit)"
             echo ""

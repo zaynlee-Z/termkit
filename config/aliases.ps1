@@ -36,12 +36,30 @@ function la {
 }
 
 function lt {
+    $level = 2
+    $rest = @($args)
+    if ($rest.Count -gt 0) {
+        $first = [string]$rest[0]
+        if ($first -match '^-([1-9][0-9]*)$') {
+            $level = [int]$Matches[1]
+            $rest = if ($rest.Count -gt 1) { @($rest[1..($rest.Count - 1)]) } else { @() }
+        }
+        elseif ($first -match '^([1-9][0-9]*)$') {
+            $level = [int]$Matches[1]
+            $rest = if ($rest.Count -gt 1) { @($rest[1..($rest.Count - 1)]) } else { @() }
+        }
+        elseif ($first -eq '-L' -and $rest.Count -ge 2 -and ([string]$rest[1]) -match '^([1-9][0-9]*)$') {
+            $level = [int]$Matches[1]
+            $rest = if ($rest.Count -gt 2) { @($rest[2..($rest.Count - 1)]) } else { @() }
+        }
+    }
     if (Get-Command eza.exe -ErrorAction SilentlyContinue) {
-        & eza.exe --tree --level=2 --group-directories-first -I .git (_TermKit-EzaIconFlag) @args
+        & eza.exe --tree --level=$level --group-directories-first -I .git (_TermKit-EzaIconFlag) @rest
     }
     else {
-        $target = if ($args.Count -gt 0) { $args[0] } else { "." }
-        Get-ChildItem -LiteralPath $target -Depth 1
+        $target = if ($rest.Count -gt 0) { $rest[0] } else { "." }
+        $depth = [Math]::Max(0, $level - 1)
+        Get-ChildItem -LiteralPath $target -Depth $depth
     }
 }
 
@@ -144,7 +162,7 @@ TermKit v2.0 - 轻量跨平台终端提效工具箱（系统原语 ls/cat/cd/rm/
     l  [路径]          紧凑横向多列网格              (eza -> Format-Wide)
     ll [路径]          详情列表（不含隐藏文件）      (eza -> Get-ChildItem)
     la [路径]          详情列表（包含隐藏文件）      (eza -> Get-ChildItem -Force)
-    lt [路径]          2 层目录树（防刷屏）          (eza -> Get-ChildItem -Depth 1)
+    lt [-N] [路径]     目录树（默认 2 层，如 lt -3） (eza -> Get-ChildItem -Depth)
     bcat <文件>        语法高亮查看（无边框易复制）  (bat -> Get-Content)
     y  [路径]          交互式文件管理器（支持看图）  (yazi，按 q 退出并切目录)
 
@@ -198,7 +216,7 @@ Shortcuts:
     l  [path]          Compact horizontal grid list      (eza -> Format-Wide)
     ll [path]          Long list with sizes & git status (eza -> Get-ChildItem)
     la [path]          Long list including hidden files  (eza -> Get-ChildItem -Force)
-    lt [path]          2-level directory tree            (eza -> Get-ChildItem -Depth 1)
+    lt [-N] [path]     Directory tree (default 2, e.g. lt -3) (eza -> Get-ChildItem -Depth)
     bcat <file>        Syntax-highlighted copy-safe view (bat -> Get-Content)
     y  [path]          Interactive file & image manager  (yazi, cd on quit)
 

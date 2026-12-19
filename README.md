@@ -97,7 +97,7 @@ irm https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install-windows.ps1
 | :--- | :--- | :--- | :--- |
 | **查看** | `l [路径]` | 紧凑横向多列网格（解决 `pwsh` 竖列 `ls`） | `eza` → `ls -C` / `Format-Wide` |
 | | `ll [路径]` / `la [路径]` | 详情列表 / 含隐藏文件（大小 + Git 状态） | `eza` → 彩色 `ls -lh` / `Get-ChildItem` |
-| | `lt [路径]` | 2 层目录树（防 `node_modules` 刷屏） | `eza` → `tree -L 2` → `find` |
+| | `lt [-N] [路径]` | 目录树（默认 2 层，支持 `lt -3` / `lt 3` 指定深度） | `eza` → `tree -L` → `find` |
 | | `bcat <文件>` | 语法高亮查看（无行号边框，方便 SSH 拖选复制；`-n` 显行号） | `bat` / `batcat` → `cat` / `Get-Content` |
 | | `y [路径]` | 交互式文件管理 + 终端看图（按 `q` 退出并自动 `cd` 到当前目录，`Q` 不切换） | `yazi`（仅调用时启动，0 开壳开销） |
 | **导航** | `..` / `...` | 返回上 1 级 / 上 2 级目录 | 原生 `cd` |
@@ -222,7 +222,7 @@ Full install is enabled by default; pass a tier or opt-out flag on constrained/o
 | :--- | :--- | :--- | :--- |
 | **View** | `l [path]` | Compact horizontal multi-column grid | `eza` → `ls -C` / `Format-Wide` |
 | | `ll [path]` / `la [path]` | Long list / include dotfiles (human sizes + git status) | `eza` → colored `ls -lh` / `Get-ChildItem` |
-| | `lt [path]` | Shallow 2-level directory tree | `eza` → `tree -L 2` → `find` |
+| | `lt [-N] [path]` | Directory tree (default 2 levels; supports `lt -3` / `lt 3`) | `eza` → `tree -L` → `find` |
 | | `bcat <file>` | Syntax-highlighted copy-safe view (add `-n` for line numbers) | `bat` / `batcat` → `cat` / `Get-Content` |
 | | `y [path]` | Interactive file manager & terminal image preview (`q` quits & `cd`s, `Q` stays) | `yazi` (0 ms shell startup cost) |
 | **Navigate** | `..` / `...` | Go up 1 / 2 directories | Native `cd` |

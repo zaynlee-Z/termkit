@@ -63,12 +63,29 @@ la() {
 }
 
 lt() {
+  local level=2
+  case "${1:-}" in
+    -[1-9]|-[1-9][0-9]*)
+      level="${1#-}"
+      shift
+      ;;
+    [1-9]|[1-9][0-9]*)
+      level="$1"
+      shift
+      ;;
+    -L)
+      if [ $# -ge 2 ]; then
+        level="$2"
+        shift 2
+      fi
+      ;;
+  esac
   if command -v eza >/dev/null 2>&1; then
-    _termkit_eza --tree --level=2 --group-directories-first -I .git "$@"
+    _termkit_eza --tree --level="$level" --group-directories-first -I .git "$@"
   elif command -v tree >/dev/null 2>&1; then
-    tree -L 2 -I .git "$@"
+    tree -L "$level" -I .git "$@"
   else
-    command find "${1:-.}" -maxdepth 2 -not -path '*/.*'
+    command find "${1:-.}" -maxdepth "$level" -not -path '*/.*'
   fi
 }
 
@@ -172,7 +189,7 @@ TermKit v2.0 — 轻量跨平台终端提效工具箱（系统原语 ls/cat/cd/r
     l  [路径]          紧凑横向多列网格              (eza -> ls -C)
     ll [路径]          详情列表（不含隐藏文件）      (eza -> ls -lh)
     la [路径]          详情列表（包含隐藏文件）      (eza -> ls -lAh)
-    lt [路径]          2 层目录树（防刷屏）          (eza -> tree -> find)
+    lt [-N] [路径]     目录树（默认 2 层，如 lt -3） (eza -> tree -> find)
     bcat <文件>        语法高亮查看（无边框易复制）  (bat/batcat -> cat)
     y  [路径]          交互式文件管理器（支持看图）  (yazi，按 q 退出并切目录)
 
@@ -223,7 +240,7 @@ Shortcuts:
     l  [path]          Compact horizontal grid list      (eza -> ls -C)
     ll [path]          Long list with sizes & git status (eza -> ls)
     la [path]          Long list including hidden files  (eza -> ls -A)
-    lt [path]          2-level directory tree            (eza -> tree -> find)
+    lt [-N] [path]     Directory tree (default 2, e.g. lt -3) (eza -> tree -> find)
     bcat <file>        Syntax-highlighted copy-safe view (bat/batcat -> cat)
     y  [path]          Interactive file & image manager  (yazi, cd on quit)
 
