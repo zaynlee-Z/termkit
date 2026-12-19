@@ -32,8 +32,8 @@ if [[ "${TERMKIT_PLAIN:-0}" == "1" || "${TERM_PROGRAM:-}" == "Apple_Terminal" ||
   fi
 fi
 
-# 3b. NF-v2/v3 compatible eza icon theme (only if user has no custom eza config)
-if [[ -z "${EZA_CONFIG_DIR:-}" && ! -f "$_tk_cfg_home/eza/theme.yml" && -f "$_tk_cfg_home/termkit/eza/theme.yml" ]]; then
+# 3b. NF-v2/v3 compatible eza icon theme (skipped on Ghostty/WezTerm which bundle NF-v3 natively, or if user has custom theme)
+if [[ -z "${EZA_CONFIG_DIR:-}" && "${TERM_PROGRAM:-}" != "ghostty" && "${TERM_PROGRAM:-}" != "WezTerm" && ! -f "$_tk_cfg_home/eza/theme.yml" && -f "$_tk_cfg_home/termkit/eza/theme.yml" ]]; then
   export EZA_CONFIG_DIR="$_tk_cfg_home/termkit/eza"
 fi
 

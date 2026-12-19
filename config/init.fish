@@ -43,8 +43,8 @@ if test "$TERMKIT_PLAIN" = "1"; or test "$TERM_PROGRAM" = "Apple_Terminal"; or t
     end
 end
 
-# 3b. NF-v2/v3 compatible eza icon theme (only if user has no custom eza config)
-if not set -q EZA_CONFIG_DIR; and not test -f "$_tk_cfg_home/eza/theme.yml"; and test -f "$_tk_cfg_home/termkit/eza/theme.yml"
+# 3b. NF-v2/v3 compatible eza icon theme (skipped on Ghostty/WezTerm which bundle NF-v3 natively, or if user has custom theme)
+if not set -q EZA_CONFIG_DIR; and test "$TERM_PROGRAM" != "ghostty"; and test "$TERM_PROGRAM" != "WezTerm"; and not test -f "$_tk_cfg_home/eza/theme.yml"; and test -f "$_tk_cfg_home/termkit/eza/theme.yml"
     set -gx EZA_CONFIG_DIR "$_tk_cfg_home/termkit/eza"
 end
 
