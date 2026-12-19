@@ -5,7 +5,7 @@ set -euo pipefail
 # Supports local repo execution and remote one-liner:
 #   curl -fsSL https://raw.githubusercontent.com/<user>/<repo>/master/install.sh | bash
 
-DEFAULT_REPO="${TERMKIT_REPO:-YOUR_GITHUB_USER/termkit}"
+DEFAULT_REPO="${TERMKIT_REPO:-zaynlee-Z/termkit}"
 DEFAULT_BRANCH="${TERMKIT_BRANCH:-master}"
 
 MARKER_START="# >>> termkit-starship >>>"
@@ -16,6 +16,7 @@ BP_MARKER_END="# <<< termkit-bash-profile <<<"
 PLAIN_MODE=0
 UNINSTALL_MODE=0
 NO_INSTALL=0
+CHECK_MODE=0
 TARGET_SHELL="auto"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
@@ -27,6 +28,7 @@ usage() {
 Usage: install.sh [options]
 
 Options:
+  --check, --preview      Read-only diagnostic & live prompt preview (changes nothing)
   --plain, --ascii        Install pure-ASCII config (no icons / no Nerd Font needed)
   --shell <target>        Shell to configure: auto (default), bash, zsh, fish, all
   --no-install            Skip installing the starship binary
@@ -46,6 +48,10 @@ fi
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --check|--preview|--doctor)
+      CHECK_MODE=1
+      shift
+      ;;
     --plain|--ascii)
       PLAIN_MODE=1
       shift
@@ -219,27 +225,92 @@ if [[ "$UNINSTALL_MODE" -eq 1 ]]; then
   exit 0
 fi
 
+resolve_config_file() {
+  local name="$1"
+  if [[ -n "$SCRIPT_DIR" ]] && [[ -f "$SCRIPT_DIR/$name" ]]; then
+    printf '%s\n' "$SCRIPT_DIR/$name"
+    return 0
+  fi
+  if [[ -z "$TEMP_DIR" ]]; then
+    TEMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/termkit.XXXXXX")"
+  fi
+  local raw_base="${TERMKIT_RAW_BASE:-https://raw.githubusercontent.com/${DEFAULT_REPO}/${DEFAULT_BRANCH}}"
+  local dest="$TEMP_DIR/$name"
+  download_to "$raw_base/$name" "$dest"
+  printf '%s\n' "$dest"
+}
+
+run_check_preview() {
+  local zdot="${ZDOTDIR:-$HOME}"
+  echo "=== TermKit Environment Diagnostic (Read-Only) ==="
+  echo "OS / Arch     : $OS_NAME / $(uname -m 2>/dev/null || echo Unknown)"
+  echo "SHELL         : ${SHELL:-unknown}"
+  echo "TERM          : ${TERM:-unset}"
+  echo "TERM_PROGRAM  : ${TERM_PROGRAM:-unset}"
+  echo "LANG / LC_ALL : ${LANG:-unset} / ${LC_ALL:-unset}"
+  if command -v starship >/dev/null 2>&1; then
+    echo "Starship      : $(command -v starship) ($(starship --version 2>/dev/null | head -n 1 || echo unknown))"
+  else
+    echo "Starship      : NOT INSTALLED"
+  fi
+  if [[ -f "$TARGET_CONFIG" ]]; then
+    echo "Existing toml : $TARGET_CONFIG (exists)"
+  else
+    echo "Existing toml : $TARGET_CONFIG (none)"
+  fi
+
+  echo ""
+  echo "=== Existing Shell Prompt Hooks ==="
+  local f hits found_any=0
+  for f in "$zdot/.zshrc" "$zdot/.zprofile" "$HOME/.bashrc" "$HOME/.bash_profile" "$CONFIG_HOME/fish/config.fish"; do
+    if [[ -f "$f" ]]; then
+      hits="$(grep -En 'starship|oh-my-zsh|ZSH_THEME|powerlevel10k|p10k|PS1=|PROMPT=' "$f" 2>/dev/null | head -n 8 || true)"
+      if [[ -n "$hits" ]]; then
+        found_any=1
+        echo "--- $f ---"
+        printf '%s\n' "$hits"
+      fi
+    fi
+  done
+  if [[ "$found_any" -eq 0 ]]; then
+    echo "(No existing prompt hooks detected in rc files)"
+  fi
+
+  echo ""
+  echo "=== Font / Glyph Compatibility Test ==="
+  echo "If the icons below show as boxes (□) or '?', this terminal lacks a Nerd Font -> use --plain:"
+  printf '  Nerd Font : \357\200\207 user  \357\204\225 dir  \356\234\245 git  \357\201\261 status  \357\200\227 12:00  \357\211\222 2s\n'
+  printf '  Pure ASCII: user  dir  git:main  !?  12:00  2s\n'
+
+  if command -v starship >/dev/null 2>&1; then
+    local cfg_nf cfg_plain
+    cfg_nf="$(resolve_config_file "starship.toml")"
+    cfg_plain="$(resolve_config_file "starship.plain.toml")"
+    echo ""
+    echo "=== Live Preview: default (starship.toml) ==="
+    STARSHIP_CONFIG="$cfg_nf" starship prompt --status=0 --cmd-duration=2500 || true
+    echo ""
+    echo "=== Live Preview: --plain (starship.plain.toml) ==="
+    STARSHIP_CONFIG="$cfg_plain" starship prompt --status=0 --cmd-duration=2500 || true
+    echo ""
+  else
+    echo ""
+    echo "(Install starship or run ./install.sh to render a live prompt preview)"
+  fi
+}
+
+if [[ "$CHECK_MODE" -eq 1 ]]; then
+  run_check_preview
+  exit 0
+fi
+
 # 1. Resolve and deploy Starship config
 CONFIG_NAME="starship.toml"
 if [[ "$PLAIN_MODE" -eq 1 ]]; then
   CONFIG_NAME="starship.plain.toml"
 fi
 
-SOURCE_CONFIG=""
-if [[ -n "$SCRIPT_DIR" ]] && [[ -f "$SCRIPT_DIR/$CONFIG_NAME" ]]; then
-  SOURCE_CONFIG="$SCRIPT_DIR/$CONFIG_NAME"
-else
-  if [[ "$DEFAULT_REPO" == "YOUR_GITHUB_USER/termkit" ]] && [[ -z "${TERMKIT_RAW_BASE:-}" ]]; then
-    echo "Error: $CONFIG_NAME not found locally and TERMKIT_REPO is not configured." >&2
-    echo "Set TERMKIT_REPO=<owner>/<repo> or run from a cloned repository." >&2
-    exit 1
-  fi
-  TEMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/termkit.XXXXXX")"
-  RAW_BASE="${TERMKIT_RAW_BASE:-https://raw.githubusercontent.com/${DEFAULT_REPO}/${DEFAULT_BRANCH}}"
-  SOURCE_CONFIG="$TEMP_DIR/$CONFIG_NAME"
-  echo "Downloading $CONFIG_NAME from $RAW_BASE..."
-  download_to "$RAW_BASE/$CONFIG_NAME" "$SOURCE_CONFIG"
-fi
+SOURCE_CONFIG="$(resolve_config_file "$CONFIG_NAME")"
 
 mkdir -p "$CONFIG_HOME"
 if [[ ! -f "$TARGET_CONFIG" ]] || [[ ! "$SOURCE_CONFIG" -ef "$TARGET_CONFIG" ]]; then

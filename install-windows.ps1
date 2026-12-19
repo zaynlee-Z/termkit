@@ -12,7 +12,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-$defaultRepo = if ($env:TERMKIT_REPO) { $env:TERMKIT_REPO } else { "YOUR_GITHUB_USER/termkit" }
+$defaultRepo = if ($env:TERMKIT_REPO) { $env:TERMKIT_REPO } else { "zaynlee-Z/termkit" }
 $defaultBranch = if ($env:TERMKIT_BRANCH) { $env:TERMKIT_BRANCH } else { "master" }
 if ($env:TERMKIT_PLAIN -eq "1") { $Plain = $true }
 
@@ -145,9 +145,6 @@ if ($PSScriptRoot) {
 }
 
 if (-not $sourceConfig) {
-    if ($defaultRepo -eq "YOUR_GITHUB_USER/termkit" -and -not $env:TERMKIT_RAW_BASE) {
-        throw "Missing $configName beside this script and TERMKIT_REPO is not configured. Set `$env:TERMKIT_REPO='<owner>/<repo>' or run from a cloned repo."
-    }
     $rawBase = if ($env:TERMKIT_RAW_BASE) { $env:TERMKIT_RAW_BASE } else { "https://raw.githubusercontent.com/$defaultRepo/$defaultBranch" }
     $tempFile = Join-Path ([IO.Path]::GetTempPath()) "termkit-$stamp-$configName"
     Write-Host "Downloading $configName from $rawBase..."

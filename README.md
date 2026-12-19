@@ -16,28 +16,34 @@
 
 ---
 
-## 一键安装（推送 GitHub 后可直接使用）
-
-> 推送前请将下面及脚本中的 `YOUR_GITHUB_USER/termkit` 替换为你的实际仓库地址。
+## 一键诊断 / 预览与安装
 
 ### macOS / Linux / WSL
 
-```bash
-# 默认（Nerd Font / Termius 推荐）
-curl -fsSL https://raw.githubusercontent.com/YOUR_GITHUB_USER/termkit/master/install.sh | bash
+先做**只读诊断与效果预览**（不改任何本地文件，适合在 macOS 默认终端 vs Ghostty 中对比图标兼容性）：
 
-# 纯 ASCII 无图标版（任意默认字体零乱码）
-curl -fsSL https://raw.githubusercontent.com/YOUR_GITHUB_USER/termkit/master/install.sh | bash -s -- --plain
+```bash
+curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install.sh | bash -s -- --check
+```
+
+确认后一键安装：
+
+```bash
+# 默认（Nerd Font / Termius / Ghostty 推荐）
+curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install.sh | bash
+
+# 纯 ASCII 无图标版（macOS 默认终端等任意默认字体零乱码）
+curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install.sh | bash -s -- --plain
 ```
 
 ### Windows（PowerShell 7 / PowerShell 5.1）
 
 ```powershell
 # 默认
-irm https://raw.githubusercontent.com/YOUR_GITHUB_USER/termkit/master/install-windows.ps1 | iex
+irm https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install-windows.ps1 | iex
 
 # 纯 ASCII 无图标版
-$env:TERMKIT_PLAIN = "1"; irm https://raw.githubusercontent.com/YOUR_GITHUB_USER/termkit/master/install-windows.ps1 | iex
+$env:TERMKIT_PLAIN = "1"; irm https://raw.githubusercontent.com/zaynlee-Z/termkit/master/install-windows.ps1 | iex
 ```
 
 ---
@@ -54,6 +60,7 @@ chmod +x install.sh
 常用参数：
 
 ```bash
+./install.sh --check               # 只读诊断当前终端环境并预览两种预设效果
 ./install.sh --plain               # 使用纯 ASCII 无图标配置
 ./install.sh --shell zsh           # 仅配置指定 Shell（auto|bash|zsh|fish|all）
 ./install.sh --no-install          # 仅部署配置与 Shell Hook，不安装 starship 二进制
