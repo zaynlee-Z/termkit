@@ -17,6 +17,7 @@ VER_ZOXIDE="0.9.6"
 VER_EZA="0.20.14"
 VER_BAT="0.24.0"
 VER_RIPGREP="14.1.1"
+VER_YAZI="25.5.31"
 VER_ZSH_AS="v0.7.1"
 VER_ZSH_SH="0.8.0"
 
@@ -50,19 +51,19 @@ DISABLED_TOTAL=0
 
 usage() {
   cat <<'EOF'
-TermKit — Lightweight cross-platform terminal kit (Starship + 5 CLI tools + 13 shortcuts)
+TermKit — Lightweight cross-platform terminal kit (Starship + 6 CLI tools + 15 shortcuts)
 
 Usage: install.sh [options]
 
 Tiers:
-  --full              (Default) Starship + Zsh plugins + fzf, zoxide, eza, bat, rg
-  --standard          Starship + Zsh plugins + fzf, zoxide (uses eza/bat/rg if present)
+  --full              (Default) Starship + Zsh plugins + fzf, zoxide, eza, bat, rg, yazi
+  --standard          Starship + Zsh plugins + fzf, zoxide (uses eza/bat/rg/yazi if present)
   --minimal           Bare VPS mode: Starship + shell ergonomics + aliases only (0 extra tools)
 
 Options:
   --check, --preview  Read-only diagnostic & live prompt preview (changes nothing)
   --plain, --ascii    Force pure-ASCII config (no icons / no Nerd Font) everywhere
-  --no-tools          Skip installing optional CLI tools (fzf, zoxide, eza, bat, rg)
+  --no-tools          Skip installing optional CLI tools (fzf, zoxide, eza, bat, rg, yazi)
   --no-zsh-plugins    Skip installing zsh-autosuggestions & zsh-syntax-highlighting
   --no-brew           Skip auto-installing Homebrew on macOS when missing
   --no-install        Skip all binary & plugin downloads (deploy configs & hooks only)
@@ -82,19 +83,19 @@ EOF
 
 usage_cn() {
   cat <<'EOF'
-TermKit — 轻量跨平台终端提效工具箱（Starship + 5 个 CLI 工具 + 14 个快捷命令）
+TermKit — 轻量跨平台终端提效工具箱（Starship + 6 个 CLI 工具 + 15 个快捷命令）
 
 用法: install.sh [参数]
 
 安装档位:
-  --full              (默认) Starship + Zsh 插件 + fzf, zoxide, eza, bat, rg
-  --standard          Starship + Zsh 插件 + fzf, zoxide（已有 eza/bat/rg 自动启用）
+  --full              (默认) Starship + Zsh 插件 + fzf, zoxide, eza, bat, rg, yazi
+  --standard          Starship + Zsh 插件 + fzf, zoxide（已有 eza/bat/rg/yazi 自动启用）
   --minimal           极简 VPS 模式：仅 Starship + 零依赖手感 + 原生降级快捷命令
 
 常用参数:
   --check, --preview  只读诊断与效果预览（不修改任何文件）
   --plain, --ascii    全终端强制纯 ASCII 无图标配置
-  --no-tools          跳过安装 5 个可选 CLI 工具（fzf, zoxide, eza, bat, rg）
+  --no-tools          跳过安装 6 个可选 CLI 工具（fzf, zoxide, eza, bat, rg, yazi）
   --no-zsh-plugins    跳过安装 Zsh 自动建议与语法高亮插件
   --no-brew           macOS 下不自动安装 Homebrew
   --no-install        不下载任何二进制与插件，仅更新配置与 Hook
@@ -501,7 +502,7 @@ run_check_preview() {
   fi
 
   local tool status_line=""
-  for tool in fzf zoxide eza bat rg; do
+  for tool in fzf zoxide eza bat rg yazi; do
     if command -v "$tool" >/dev/null 2>&1; then
       status_line="${status_line} ${tool}:ok"
     elif [[ "$tool" == "bat" ]] && command -v batcat >/dev/null 2>&1; then
@@ -703,6 +704,46 @@ install_tarball_binary() {
   chmod 755 "$INSTALL_BIN_DIR/$bin_name"
 }
 
+install_zip_binary() {
+  local tool_label="$1"
+  local bin_name="$2"
+  local url="$3"
+
+  ensure_temp_dir
+  local arc="$TEMP_DIR/dl-${bin_name}.zip"
+  local ex_dir="$TEMP_DIR/ex-${bin_name}"
+  rm -rf "$ex_dir"
+  mkdir -p "$ex_dir" "$INSTALL_BIN_DIR"
+
+  echo "Installing ${tool_label} -> ${INSTALL_BIN_DIR}/${bin_name}..."
+  if ! download_to "$url" "$arc"; then
+    echo "Warning: failed to download ${tool_label} (optional tool skipped)." >&2
+    return 0
+  fi
+  if command -v unzip >/dev/null 2>&1; then
+    if ! unzip -qo "$arc" -d "$ex_dir" 2>/dev/null; then
+      echo "Warning: failed to extract ${tool_label} via unzip." >&2
+      return 0
+    fi
+  elif command -v python3 >/dev/null 2>&1; then
+    if ! python3 -m zipfile -e "$arc" "$ex_dir" 2>/dev/null; then
+      echo "Warning: failed to extract ${tool_label} via python3." >&2
+      return 0
+    fi
+  else
+    echo "Warning: unzip/python3 not found; skipped ${tool_label}." >&2
+    return 0
+  fi
+  local found_bin
+  found_bin="$(find "$ex_dir" -type f -name "$bin_name" | head -n 1 || true)"
+  if [[ -z "$found_bin" ]]; then
+    echo "Warning: binary '${bin_name}' not found inside archive for ${tool_label}." >&2
+    return 0
+  fi
+  cp -f "$found_bin" "$INSTALL_BIN_DIR/$bin_name"
+  chmod 755 "$INSTALL_BIN_DIR/$bin_name"
+}
+
 install_single_tool() {
   local tool="$1"
 
@@ -772,6 +813,9 @@ install_single_tool() {
           url="https://github.com/BurntSushi/ripgrep/releases/download/${VER_RIPGREP}/ripgrep-${VER_RIPGREP}-aarch64-unknown-linux-gnu.tar.gz"
         fi
         ;;
+      yazi)
+        url="https://github.com/sxyazi/yazi/releases/download/v${VER_YAZI}/yazi-${ARCH_RUST}-unknown-linux-musl.zip"
+        ;;
     esac
   elif [[ "$IS_MACOS" -eq 1 ]]; then
     case "$tool" in
@@ -784,6 +828,9 @@ install_single_tool() {
       ripgrep)
         bin_name="rg"
         url="https://github.com/BurntSushi/ripgrep/releases/download/${VER_RIPGREP}/ripgrep-${VER_RIPGREP}-${ARCH_RUST}-apple-darwin.tar.gz"
+        ;;
+      yazi)
+        url="https://github.com/sxyazi/yazi/releases/download/v${VER_YAZI}/yazi-${ARCH_RUST}-apple-darwin.zip"
         ;;
       bat)
         if [[ "$ARCH_RUST" == "x86_64" ]]; then
@@ -801,14 +848,17 @@ install_single_tool() {
   fi
 
   if [[ -n "$url" ]]; then
-    install_tarball_binary "$tool" "$bin_name" "$url"
+    case "$url" in
+      *.zip) install_zip_binary "$tool" "$bin_name" "$url" ;;
+      *) install_tarball_binary "$tool" "$bin_name" "$url" ;;
+    esac
   fi
 }
 
 install_cli_tools() {
   local tools=""
   case "$TIER" in
-    full) tools="fzf zoxide eza bat ripgrep" ;;
+    full) tools="fzf zoxide eza bat ripgrep yazi" ;;
     standard) tools="fzf zoxide" ;;
     minimal) return 0 ;;
   esac

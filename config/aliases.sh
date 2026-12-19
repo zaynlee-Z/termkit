@@ -3,7 +3,7 @@
 
 # Clear any pre-existing aliases (e.g. Ubuntu/Debian default `alias ll='ls -alF'` or OMZ `gst`)
 # before defining functions, otherwise Bash/Zsh expands the alias and throws a syntax error on `name() {`.
-for _tk_fn in l ll la lt bcat mkcd ff ports gst gd gds glog termkit; do
+for _tk_fn in l ll la lt bcat y mkcd ff ports gst gd gds glog termkit; do
   unalias "$_tk_fn" 2>/dev/null || true
 done
 unset _tk_fn
@@ -87,6 +87,22 @@ if ! command -v bat >/dev/null 2>&1 && command -v batcat >/dev/null 2>&1; then
   alias bat='batcat'
 fi
 
+# --- Interactive File Manager with Image Preview (y -> yazi, cd on quit) ---
+y() {
+  if ! command -v yazi >/dev/null 2>&1; then
+    echo "yazi is not installed. Run 'termkit update --full' or install yazi." >&2
+    return 1
+  fi
+  local tmp cwd
+  tmp="$(mktemp "${TMPDIR:-/tmp}/yazi-cwd.XXXXXX")"
+  yazi "$@" --cwd-file="$tmp"
+  cwd="$(cat -- "$tmp" 2>/dev/null || true)"
+  if [ -n "$cwd" ] && [ "$cwd" != "$PWD" ]; then
+    builtin cd -- "$cwd"
+  fi
+  rm -f -- "$tmp"
+}
+
 # --- Navigation (.., ...) ---
 alias ..='cd ..'
 alias ...='cd ../..'
@@ -151,6 +167,7 @@ TermKit v2.0 — 轻量跨平台终端提效工具箱（系统原语 ls/cat/cd/r
     la [路径]          详情列表（包含隐藏文件）      (eza -> ls -lAh)
     lt [路径]          2 层目录树（防刷屏）          (eza -> tree -> find)
     bcat <文件>        语法高亮查看（无边框易复制）  (bat/batcat -> cat)
+    y  [路径]          交互式文件管理器（支持看图）  (yazi，按 q 退出并切目录)
 
   导航与搜索
     .. / ...           返回上 1 级 / 上 2 级目录
@@ -199,6 +216,7 @@ Shortcuts:
     la [path]          Long list including hidden files  (eza -> ls -A)
     lt [path]          2-level directory tree            (eza -> tree -> find)
     bcat <file>        Syntax-highlighted copy-safe view (bat/batcat -> cat)
+    y  [path]          Interactive file & image manager  (yazi, cd on quit)
 
   Navigation & Search
     .. / ...           Up 1 / 2 directories
@@ -233,7 +251,7 @@ EOF
       echo "  Mode     : $mode"
       echo "  Config   : $active_cfg"
       local t line=""
-      for t in starship fzf zoxide eza bat rg; do
+      for t in starship fzf zoxide eza bat rg yazi; do
         if command -v "$t" >/dev/null 2>&1; then
           line="${line} ${t}:ok"
         elif [ "$t" = "bat" ] && command -v batcat >/dev/null 2>&1; then

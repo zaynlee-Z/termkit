@@ -54,6 +54,28 @@ function bcat {
     }
 }
 
+# --- Interactive File Manager with Image Preview (y -> yazi, cd on quit) ---
+function y {
+    if (-not (Get-Command yazi.exe -ErrorAction SilentlyContinue)) {
+        Write-Warning "yazi is not installed. Run 'termkit update -Full' or install yazi."
+        return
+    }
+    $tmp = [System.IO.Path]::GetTempFileName()
+    try {
+        & yazi.exe @args --cwd-file="$tmp"
+        $cwd = Get-Content -LiteralPath $tmp -Encoding UTF8 -Raw -ErrorAction SilentlyContinue
+        if ($cwd) {
+            $cwd = $cwd.Trim()
+            if ($cwd -and $cwd -ne $PWD.Path) {
+                Set-Location -LiteralPath ([System.IO.Path]::GetFullPath($cwd))
+            }
+        }
+    }
+    finally {
+        Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+    }
+}
+
 # --- Navigation (.., ...) ---
 function .. { Set-Location .. }
 function ... { Set-Location ..\.. }
@@ -117,6 +139,7 @@ TermKit v2.0 - 轻量跨平台终端提效工具箱（系统原语 ls/cat/cd/rm/
     la [路径]          详情列表（包含隐藏文件）      (eza -> Get-ChildItem -Force)
     lt [路径]          2 层目录树（防刷屏）          (eza -> Get-ChildItem -Depth 1)
     bcat <文件>        语法高亮查看（无边框易复制）  (bat -> Get-Content)
+    y  [路径]          交互式文件管理器（支持看图）  (yazi，按 q 退出并切目录)
 
   导航与搜索
     .. / ...           返回上 1 级 / 上 2 级目录
@@ -168,6 +191,7 @@ Shortcuts:
     la [path]          Long list including hidden files  (eza -> Get-ChildItem -Force)
     lt [path]          2-level directory tree            (eza -> Get-ChildItem -Depth 1)
     bcat <file>        Syntax-highlighted copy-safe view (bat -> Get-Content)
+    y  [path]          Interactive file & image manager  (yazi, cd on quit)
 
   Navigation & Search
     .. / ...           Up 1 / 2 directories
@@ -203,7 +227,8 @@ Uninstall / Restore:
                     @("zoxide", "zoxide.exe"),
                     @("eza", "eza.exe"),
                     @("bat", "bat.exe"),
-                    @("rg", "rg.exe")
+                    @("rg", "rg.exe"),
+                    @("yazi", "yazi.exe")
                 )) {
                 $ok = if (Get-Command $pair[1] -ErrorAction SilentlyContinue) { "ok" } else { "fallback" }
                 $parts += "$($pair[0]):$ok"

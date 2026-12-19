@@ -302,6 +302,7 @@ try {
                 Install-WinPackage "eza.exe" "eza-community.eza" "eza"
                 Install-WinPackage "bat.exe" "sharkdp.bat" "bat"
                 Install-WinPackage "rg.exe" "BurntSushi.ripgrep.MSVC" "ripgrep"
+                Install-WinPackage "yazi.exe" "sxyazi.yazi" "yazi"
             }
         }
     }

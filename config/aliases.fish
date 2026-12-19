@@ -82,6 +82,24 @@ if not type -q bat; and type -q batcat
     end
 end
 
+# --- Interactive File Manager with Image Preview (y -> yazi, cd on quit) ---
+function y --description "Interactive file & image manager (yazi, cd on quit)"
+    if not type -q yazi
+        echo "yazi is not installed. Run 'termkit update --full' or install yazi." >&2
+        return 1
+    end
+    set -l tmp_dir "/tmp"
+    if set -q TMPDIR; and test -n "$TMPDIR"
+        set tmp_dir "$TMPDIR"
+    end
+    set -l tmp (mktemp "$tmp_dir/yazi-cwd.XXXXXX")
+    yazi $argv --cwd-file="$tmp"
+    if set -l cwd (command cat -- "$tmp" 2>/dev/null); and test -n "$cwd"; and test "$cwd" != "$PWD"
+        builtin cd -- "$cwd"
+    end
+    rm -f -- "$tmp"
+end
+
 # --- Navigation (.., ...) ---
 function .. --description "Go up 1 directory"
     cd ..
@@ -161,6 +179,7 @@ function _termkit_help_cn
     echo "    la [路径]          详情列表（包含隐藏文件）      (eza -> ls -lAh)"
     echo "    lt [路径]          2 层目录树（防刷屏）          (eza -> tree -> find)"
     echo "    bcat <文件>        语法高亮查看（无边框易复制）  (bat/batcat -> cat)"
+    echo "    y  [路径]          交互式文件管理器（支持看图）  (yazi，按 q 退出并切目录)"
     echo ""
     echo "  导航与搜索"
     echo "    .. / ...           返回上 1 级 / 上 2 级目录"
@@ -213,6 +232,7 @@ function termkit --description "TermKit CLI help, status, mode switching, and ca
             echo "    la [path]          Long list including hidden files  (eza -> ls -A)"
             echo "    lt [path]          2-level directory tree            (eza -> tree -> find)"
             echo "    bcat <file>        Syntax-highlighted copy-safe view (bat/batcat -> cat)"
+            echo "    y  [path]          Interactive file & image manager  (yazi, cd on quit)"
             echo ""
             echo "  Navigation & Search"
             echo "    .. / ...           Up 1 / 2 directories"
@@ -247,7 +267,7 @@ function termkit --description "TermKit CLI help, status, mode switching, and ca
             echo "  Mode     : $mode"
             echo "  Config   : $active_cfg"
             set -l line ""
-            for t in starship fzf zoxide eza bat rg
+            for t in starship fzf zoxide eza bat rg yazi
                 if type -q $t
                     set line "$line $t:ok"
                 else if test "$t" = "bat"; and type -q batcat
