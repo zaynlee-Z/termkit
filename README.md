@@ -8,7 +8,7 @@
 
 一套轻量、稳定、跨平台的终端一键提效工具箱（**macOS / Linux / WSL / Windows PowerShell 7 & 5.1 / Termius / Ghostty / VS Code**），无论是全新裸机还是已有旧配置，都支持**一键替换与一键还原**。
 
-- **全系统开箱即用**：Starship 提示符 + 10 个固定稳定版单文件 CLI 工具 + 2 个轻量 Zsh 脚本插件 + 16 个高频快捷命令（零登录刷屏、零联网更新检查、除提示符/补全外所有 TUI 工具均为 0 ms 开壳开销）。
+- **全系统开箱即用**：Starship 提示符 + 11 个固定稳定版单文件 CLI 工具 + 2 个轻量 Zsh 脚本插件 + 17 个高频快捷命令（零登录刷屏、零联网更新检查、除提示符/补全外所有 TUI 工具均为 0 ms 开壳开销）。
 - **包管理器自动补齐**：macOS 缺少 Homebrew 时自动安装 Homebrew（`--no-brew` 可跳过）；Windows 缺少 `winget`/`scoop` 时自动免管理员安装 Scoop（`-NoPkgMgr` 可跳过）；Linux 无需 `sudo`，直接将单文件二进制装到 `~/.local/bin`。
 - **绝不破坏系统原语**：`ls`、`cat`、`cd`、`rm`、`grep`、`find` 保持 100% 原生，高危指令与 AI 工具发出的命令绝不冲突报错。
 - **终端自动适配**：Ghostty / Termius / Windows Terminal 保留完整图标，**macOS 默认终端（`Apple_Terminal`）**与 Linux 控制台自动切换纯 ASCII，零方框乱码。
@@ -44,7 +44,7 @@ irm https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install-windows.ps1
 
 | 档位 | macOS / Linux / WSL | Windows | 包含内容 | 适用场景 |
 | :--- | :--- | :--- | :--- | :--- |
-| **全套（默认）** | `--full` | `-Tier Full` | Starship + Zsh 插件 + 全部 10 个 CLI 工具 + 快捷命令 | 日常主力机（新机/旧机通用） |
+| **全套（默认）** | `--full` | `-Tier Full` | Starship + Zsh 插件 + 全部 11 个 CLI 工具 + 快捷命令 | 日常主力机（新机/旧机通用） |
 | **标准** | `--standard` | `-Tier Standard` | Starship + Zsh 插件 + `fzf` `zoxide` + 快捷命令 | 轻量环境（已有其余工具自动启用） |
 | **极简** | `--minimal` | `-Tier Minimal` | 仅 Starship + 零依赖 Shell 手感 + 快捷命令（纯原生降级） | 裸机 VPS / 容器 / Termius 应急 |
 
@@ -59,7 +59,7 @@ irm https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install-windows.ps1
 | **导航与搜索** | `fzf`、`zoxide`、`ripgrep` (`rg`) | 模糊历史/选文件、智能目录跳转、极速搜索 | ~2 ms（缓存） |
 | **查看与管理** | `eza`、`bat`、`yazi` | 彩色目录列表、高亮看文件、交互式文件管理与终端看图 | **0 ms** |
 | **Git 增强** | `lazygit` (`lg`)、`delta` | 交互式 Git TUI、Git Diff 语法高亮（自动配 `GIT_PAGER`，不改 `.gitconfig`） | **0 ms** |
-| **运维与 JSON** | `bottom` (`btm`)、`jq` | 跨 Win/Mac/Linux 系统性能监控（替代不支持 Win 的 `btop`）、JSON 格式化与查询 | **0 ms** |
+| **运维与信息** | `bottom` (`btm`)、`jq`、`fastfetch` | 跨平台系统监控、`JSON` 处理、按需硬件/系统概览（绝不登录自动刷屏） | **0 ms** |
 
 ```bash
 # Unix 常用参数（本地 ./install.sh 或 curl ... | bash -s -- <参数>）
@@ -109,7 +109,7 @@ irm https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install-windows.ps1
 | **实用** | `mkcd <目录>` | 建目录并立即进入 | 全平台原生 |
 | | `ff <词> [目录]` | 按文件名快速递归搜索（支持指定目录） | `rg` → `find` / `Get-ChildItem` |
 | | `ports [过滤词]` | 查看监听 TCP 端口（如 `ports 3000` / `ports node`） | macOS `lsof` / Linux `ss` / Win `Get-NetTCPConnection` |
-| | `btm` / `jq` | 交互式系统监控 TUI / JSON 格式化过滤 | `bottom` / `jq`（按需启动，0 开壳开销） |
+| | `btm` / `jq` / `fastfetch` | 交互式系统监控 / JSON 处理 / 系统信息概览 | 按需手动调用（0 登录刷屏与启动开销） |
 | **Git** | `gst` / `gd` / `gds` / `glog [-N]` | `status -sb` / `diff` / `--staged`（`delta` 高亮） / 紧凑提交图（如 `glog -5`） | 原生 `git` |
 | | `lg` | 交互式 Git TUI（暂存块/分支/冲突/历史） | `lazygit`（按需启动，0 开壳开销） |
 | **帮助与管理** | `termkit --help [-cn]` / `status` / `mode` / `theme` / `update` / `refresh` | 中英文速查 / 状态 / 图标模式 / 终端主题 / 更新 / 清缓存 | 全平台内置 |
@@ -150,7 +150,7 @@ Windows：
 
 A lightweight, stable, cross-platform one-click terminal productivity kit for **macOS, Linux, WSL, Windows (PowerShell 7 & 5.1), Termius, Ghostty, and VS Code** — works cleanly on both brand-new machines and existing setups with **one-click replacement and lossless restore**.
 
-- **Out-of-the-Box Setup**: Starship prompt + 10 pinned stable single-binary CLI tools + 2 lightweight Zsh script plugins + 16 curated shortcuts. Zero login banners, zero network update checks on startup, and 0 ms startup impact from all on-demand TUI tools.
+- **Out-of-the-Box Setup**: Starship prompt + 11 pinned stable single-binary CLI tools + 2 lightweight Zsh script plugins + 17 curated shortcuts. Zero login banners, zero network update checks on startup, and 0 ms startup impact from all on-demand TUI tools.
 - **Auto Package Manager Bootstrap**: Automatically installs **Homebrew** on macOS when missing (`--no-brew` to skip) and **Scoop** (user-local, no admin required) on Windows when neither `winget` nor `scoop` is present (`-NoPkgMgr` to skip). On non-root Linux, downloads pinned static binaries straight to `~/.local/bin` with zero `sudo`.
 - **System Primitives Untouched**: `ls`, `cat`, `cd`, `rm`, `grep`, and `find` are never shadowed — scripts, destructive commands, and AI-agent commands stay 100% compatible.
 - **Smart Terminal Compatibility**: Full Nerd Font icons on Ghostty / Termius / Windows Terminal, with automatic pure-ASCII fallback on **macOS Terminal.app (`Apple_Terminal`)** and Linux TTY (`TERM=linux`).
@@ -186,7 +186,7 @@ Full install is enabled by default; pass a tier or opt-out flag on constrained/o
 
 | Tier | macOS / Linux / WSL | Windows | Included | Best For |
 | :--- | :--- | :--- | :--- | :--- |
-| **Full (default)** | `--full` | `-Tier Full` | Starship + Zsh plugins + all 10 CLI tools + shortcuts | Daily workstations (fresh or existing) |
+| **Full (default)** | `--full` | `-Tier Full` | Starship + Zsh plugins + all 11 CLI tools + shortcuts | Daily workstations (fresh or existing) |
 | **Standard** | `--standard` | `-Tier Standard` | Starship + Zsh plugins + `fzf`, `zoxide` + shortcuts | Lightweight dev boxes (auto-uses existing tools) |
 | **Minimal** | `--minimal` | `-Tier Minimal` | Starship + zero-dependency shell ergonomics + shortcuts (native fallbacks) | Minimal VPS / containers / jump hosts |
 
@@ -201,7 +201,7 @@ Full install is enabled by default; pass a tier or opt-out flag on constrained/o
 | **Navigate & Find** | `fzf`, `zoxide`, `ripgrep` (`rg`) | Fuzzy history/file picker, frecency jump, fast search | ~2 ms (cached) |
 | **View & Manage** | `eza`, `bat`, `yazi` | Modern directory listing, syntax file viewer, TUI file & image manager | **0 ms** |
 | **Git Power** | `lazygit` (`lg`), `delta` | Interactive Git TUI, syntax-highlighted Git diff (`GIT_PAGER=delta`, `.gitconfig` untouched) | **0 ms** |
-| **Ops & JSON** | `bottom` (`btm`), `jq` | Cross-OS system monitor (works natively on Win/Mac/Linux unlike `btop`), JSON processor | **0 ms** |
+| **Ops & Info** | `bottom` (`btm`), `jq`, `fastfetch` | Cross-OS system monitor, JSON processor, on-demand OS/hardware fetch (never runs on login) | **0 ms** |
 
 ```bash
 # Unix flags (./install.sh or curl ... | bash -s -- <flag>)
@@ -251,7 +251,7 @@ Full install is enabled by default; pass a tier or opt-out flag on constrained/o
 | **Utility** | `mkcd <dir>` | Create directory and enter it | Native everywhere |
 | | `ff <pattern> [dir]` | Fast recursive filename search (optional target dir) | `rg` → `find` / `Get-ChildItem` |
 | | `ports [filter]` | List listening TCP ports (e.g. `ports 3000` / `ports node`) | macOS `lsof` / Linux `ss` / Win `Get-NetTCPConnection` |
-| | `btm` / `jq` | Interactive system monitor TUI / JSON processor | `bottom` / `jq` (0 ms shell startup cost) |
+| | `btm` / `jq` / `fastfetch` | Interactive system monitor / JSON processor / OS & hardware summary | On-demand only (0 ms login/startup cost) |
 | **Git** | `gst` / `gd` / `gds` / `glog [-N]` | `status -sb` / `diff` / `--staged` (`delta` highlighted) / graph log (`glog -5`) | Native `git` |
 | | `lg` | Interactive Git TUI (stage hunks, branches, conflicts, log) | `lazygit` (0 ms shell startup cost) |
 | **CLI** | `termkit --help [-cn]` / `status` / `mode` / `theme` / `update` / `refresh` | Cheat sheet / status / icon mode / themes / update / clear cache | Built-in everywhere |

@@ -275,6 +275,7 @@ function _termkit_help_cn
     echo "    ff <词> [目录]     按文件名递归查找              (rg -> find)"
     echo "    ports [过滤词]     查监听 TCP 端口（如 ports 3000）(lsof / ss / netstat)"
     echo "    btm / jq           系统性能监控 TUI / JSON 处理  (bottom / jq)"
+    echo "    fastfetch          系统软硬件信息概览（按需手动）(0 登录刷屏开销)"
     echo ""
     echo "  Git（只读查询 + TUI）"
     echo "    gst                git status -sb"
@@ -332,6 +333,7 @@ function termkit --description "TermKit CLI help, status, mode switching, and ca
             echo "    ff <pat> [dir]     Fast filename search (rg -> find)"
             echo "    ports [filter]     List listening TCP ports (e.g. ports 3000)"
             echo "    btm / jq           System monitor TUI / JSON processor (bottom / jq)"
+            echo "    fastfetch          System hardware/OS summary (on-demand, never on login)"
             echo ""
             echo "  Git (read-only + TUI)"
             echo "    gst                git status -sb"
@@ -359,7 +361,7 @@ function termkit --description "TermKit CLI help, status, mode switching, and ca
             echo "  Mode     : $mode"
             echo "  Config   : $active_cfg"
             set -l line ""
-            for t in starship fzf zoxide eza bat rg yazi lazygit delta btm jq
+            for t in starship fzf zoxide eza bat rg yazi lazygit delta btm jq fastfetch
                 if type -q $t
                     set line "$line $t:ok"
                 else if test "$t" = "bat"; and type -q batcat

@@ -335,6 +335,7 @@ try {
                 Install-WinPackage "delta" "delta.exe" "dandavison.delta" "delta"
                 Install-WinPackage "bottom" "btm.exe" "Clement.bottom" "bottom"
                 Install-WinPackage "jq" "jq.exe" "jqlang.jq" "jq"
+                Install-WinPackage "fastfetch" "fastfetch.exe" "Fastfetch-cli.Fastfetch" "fastfetch"
             }
         }
     }

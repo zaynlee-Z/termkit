@@ -22,6 +22,7 @@ VER_LAZYGIT="0.44.1"
 VER_DELTA="0.18.2"
 VER_BOTTOM="0.10.2"
 VER_JQ="1.7.1"
+VER_FASTFETCH="2.73.0"
 VER_ZSH_AS="v0.7.1"
 VER_ZSH_SH="0.8.0"
 
@@ -57,12 +58,12 @@ DISABLED_TOTAL=0
 
 usage() {
   cat <<'EOF'
-TermKit — Lightweight cross-platform terminal kit (Starship + 10 CLI tools + 16 shortcuts)
+TermKit — Lightweight cross-platform terminal kit (Starship + 11 CLI tools + 17 shortcuts)
 
 Usage: install.sh [options]
 
 Tiers:
-  --full              (Default) Starship + Zsh plugins + fzf, zoxide, eza, bat, rg, yazi, lazygit, delta, btm, jq
+  --full              (Default) Starship + Zsh plugins + fzf, zoxide, eza, bat, rg, yazi, lazygit, delta, btm, jq, fastfetch
   --standard          Starship + Zsh plugins + fzf, zoxide (auto-uses other tools if installed)
   --minimal           Bare VPS mode: Starship + shell ergonomics + aliases only (0 extra tools)
 
@@ -92,12 +93,12 @@ EOF
 
 usage_cn() {
   cat <<'EOF'
-TermKit — 轻量跨平台终端提效工具箱（Starship + 10 个 CLI 工具 + 16 个快捷命令）
+TermKit — 轻量跨平台终端提效工具箱（Starship + 11 个 CLI 工具 + 17 个快捷命令）
 
 用法: install.sh [参数]
 
 安装档位:
-  --full              (默认) Starship + Zsh 插件 + fzf, zoxide, eza, bat, rg, yazi, lazygit, delta, btm, jq
+  --full              (默认) Starship + Zsh 插件 + fzf, zoxide, eza, bat, rg, yazi, lazygit, delta, btm, jq, fastfetch
   --standard          Starship + Zsh 插件 + fzf, zoxide（已有其余工具自动启用）
   --minimal           极简 VPS 模式：仅 Starship + 零依赖手感 + 原生降级快捷命令
 
@@ -533,7 +534,7 @@ run_check_preview() {
   fi
 
   local tool status_line=""
-  for tool in fzf zoxide eza bat rg yazi lazygit delta btm jq; do
+  for tool in fzf zoxide eza bat rg yazi lazygit delta btm jq fastfetch; do
     if command -v "$tool" >/dev/null 2>&1; then
       status_line="${status_line} ${tool}:ok"
     elif [[ "$tool" == "bat" ]] && command -v batcat >/dev/null 2>&1; then
@@ -936,6 +937,13 @@ install_single_tool() {
         kind="raw"
         url="https://github.com/jqlang/jq/releases/download/jq-${VER_JQ}/jq-linux-${ARCH_GO}"
         ;;
+      fastfetch)
+        if [[ "$ARCH_RUST" == "x86_64" ]]; then
+          url="https://github.com/fastfetch-cli/fastfetch/releases/download/${VER_FASTFETCH}/fastfetch-linux-amd64-polyfilled.tar.gz"
+        else
+          url="https://github.com/fastfetch-cli/fastfetch/releases/download/${VER_FASTFETCH}/fastfetch-linux-aarch64-polyfilled.tar.gz"
+        fi
+        ;;
     esac
   elif [[ "$IS_MACOS" -eq 1 ]]; then
     case "$tool" in
@@ -967,6 +975,9 @@ install_single_tool() {
         kind="raw"
         url="https://github.com/jqlang/jq/releases/download/jq-${VER_JQ}/jq-macos-${ARCH_GO}"
         ;;
+      fastfetch)
+        url="https://github.com/fastfetch-cli/fastfetch/releases/download/${VER_FASTFETCH}/fastfetch-macos-universal.tar.gz"
+        ;;
       bat)
         if [[ "$ARCH_RUST" == "x86_64" ]]; then
           url="https://github.com/sharkdp/bat/releases/download/v${VER_BAT}/bat-v${VER_BAT}-x86_64-apple-darwin.tar.gz"
@@ -994,7 +1005,7 @@ install_single_tool() {
 install_cli_tools() {
   local tools=""
   case "$TIER" in
-    full) tools="fzf zoxide eza bat ripgrep yazi lazygit delta bottom jq" ;;
+    full) tools="fzf zoxide eza bat ripgrep yazi lazygit delta bottom jq fastfetch" ;;
     standard) tools="fzf zoxide" ;;
     minimal) return 0 ;;
   esac

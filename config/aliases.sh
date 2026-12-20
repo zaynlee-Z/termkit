@@ -272,6 +272,7 @@ TermKit v2.0 — 轻量跨平台终端提效工具箱（系统原语 ls/cat/cd/r
     ff <词> [目录]     按文件名递归查找              (rg -> find)
     ports [过滤词]     查监听 TCP 端口（如 ports 3000）(lsof / ss / netstat)
     btm / jq           系统性能监控 TUI / JSON 处理  (bottom / jq)
+    fastfetch          系统软硬件信息概览（按需手动）(0 登录刷屏开销)
 
   Git（只读查询 + TUI）
     gst                git status -sb
@@ -325,6 +326,7 @@ Shortcuts:
     ff <pat> [dir]     Fast filename search (rg -> find)
     ports [filter]     List listening TCP ports (e.g. ports 3000)
     btm / jq           System monitor TUI / JSON processor (bottom / jq)
+    fastfetch          System hardware/OS summary (on-demand, never on login)
 
   Git (read-only + TUI)
     gst                git status -sb
@@ -352,7 +354,7 @@ EOF
       echo "  Mode     : $mode"
       echo "  Config   : $active_cfg"
       local t line=""
-      for t in starship fzf zoxide eza bat rg yazi lazygit delta btm jq; do
+      for t in starship fzf zoxide eza bat rg yazi lazygit delta btm jq fastfetch; do
         if command -v "$t" >/dev/null 2>&1; then
           line="${line} ${t}:ok"
         elif [ "$t" = "bat" ] && command -v batcat >/dev/null 2>&1; then
