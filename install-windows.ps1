@@ -56,12 +56,37 @@ $termkitCacheDir = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA "termkit
 
 $disabledTotal = 0
 $tempRoot = $null
+$scoopUpdated = $false
 
 function Ensure-TempRoot {
     if (-not $script:tempRoot) {
         $script:tempRoot = Join-Path ([IO.Path]::GetTempPath()) "termkit-$stamp-$PID"
         New-Item -ItemType Directory -Path $script:tempRoot -Force | Out-Null
     }
+}
+
+function Invoke-TermKitDownload([string]$Uri, [string]$OutFile) {
+    if ($PSVersionTable.PSVersion.Major -lt 7) {
+        try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
+    }
+    $part = "$OutFile.part"
+    $lastErr = $null
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        try {
+            Invoke-WebRequest -UseBasicParsing -Uri $Uri -OutFile $part -TimeoutSec 20
+            Move-Item -LiteralPath $part -Destination $OutFile -Force
+            return
+        }
+        catch {
+            $lastErr = $_
+            Remove-Item -LiteralPath $part -Force -ErrorAction SilentlyContinue
+            if ($attempt -lt 3) {
+                Write-Warning "Download retry $attempt/3 failed for ${Uri}: $($_.Exception.Message)"
+                Start-Sleep -Seconds $attempt
+            }
+        }
+    }
+    throw $lastErr
 }
 
 function Resolve-RepoFile([string]$RelPath) {
@@ -74,10 +99,7 @@ function Resolve-RepoFile([string]$RelPath) {
     $rawBase = if ($env:TERMKIT_RAW_BASE) { $env:TERMKIT_RAW_BASE } else { "https://raw.githubusercontent.com/$defaultRepo/$defaultBranch" }
     $dest = Join-Path $script:tempRoot $winRel
     New-Item -ItemType Directory -Path (Split-Path -Parent $dest) -Force | Out-Null
-    if ($PSVersionTable.PSVersion.Major -lt 7) {
-        try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
-    }
-    Invoke-WebRequest -UseBasicParsing -Uri "$rawBase/$RelPath" -OutFile $dest
+    Invoke-TermKitDownload -Uri "$rawBase/$RelPath" -OutFile $dest
     return $dest
 }
 
@@ -257,31 +279,78 @@ function Ensure-WindowsPackageManager {
     }
 }
 
+function Test-WinToolPresent([string]$ExeName) {
+    if (Get-Command $ExeName -ErrorAction SilentlyContinue) { return $true }
+    if ($env:LOCALAPPDATA -and (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Links\$ExeName"))) { return $true }
+    if ($env:USERPROFILE -and (Test-Path -LiteralPath (Join-Path $env:USERPROFILE "scoop\shims\$ExeName"))) { return $true }
+    if ($env:SCOOP -and (Test-Path -LiteralPath (Join-Path $env:SCOOP "shims\$ExeName"))) { return $true }
+    return $false
+}
+
+function Write-CommandTail([object[]]$Lines, [int]$MaxLines = 10) {
+    $clean = @($Lines | ForEach-Object { "$_" } | Where-Object { $_.Trim() })
+    if ($clean.Count -eq 0) { return }
+    $clean | Select-Object -Last $MaxLines | ForEach-Object { Write-Host "  $_" }
+}
+
 function Install-WinPackage([string]$ToolKey, [string]$ExeName, [string]$WingetId, [string]$ScoopPkg, [string]$ScoopBucket = "") {
     if ($ToolKey -and $skipSet.Contains($ToolKey)) {
         Write-Host "Skipped (via -Skip): $ToolKey"
         return
     }
-    if (Get-Command $ExeName -ErrorAction SilentlyContinue) { return }
-    if ($env:LOCALAPPDATA -and (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Links\$ExeName"))) { return }
-    if ($env:USERPROFILE -and (Test-Path -LiteralPath (Join-Path $env:USERPROFILE "scoop\shims\$ExeName"))) { return }
+    if (Test-WinToolPresent $ExeName) { return }
 
     $installed = $false
-    if (Get-Command winget.exe -ErrorAction SilentlyContinue) {
-        Write-Host "Installing $WingetId via winget..."
-        & winget.exe install --id $WingetId -e --accept-source-agreements --accept-package-agreements
-        if ($LASTEXITCODE -eq 0) { $installed = $true }
-        else { Write-Warning "winget install $WingetId exited with code $LASTEXITCODE." }
-    }
+    $prevEap = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = "Continue"
 
-    if (-not $installed -and (Get-Command scoop -ErrorAction SilentlyContinue)) {
-        if ($ScoopBucket) {
-            & scoop bucket add $ScoopBucket 2>$null | Out-Null
+        if (Get-Command winget.exe -ErrorAction SilentlyContinue) {
+            Write-Host "Installing $WingetId via winget..."
+            $global:LASTEXITCODE = 0
+            & winget.exe install --id $WingetId -e --accept-source-agreements --accept-package-agreements
+            if ($LASTEXITCODE -eq 0 -or (Test-WinToolPresent $ExeName)) { $installed = $true }
+            else { Write-Warning "winget install $WingetId exited with code $LASTEXITCODE." }
         }
-        Write-Host "Installing $ScoopPkg via scoop..."
-        & scoop install $ScoopPkg
-        if ($LASTEXITCODE -eq 0) { $installed = $true }
-        else { Write-Warning "scoop install $ScoopPkg exited with code $LASTEXITCODE." }
+
+        if (-not $installed -and (Get-Command scoop -ErrorAction SilentlyContinue)) {
+            if ($ScoopBucket) {
+                $global:LASTEXITCODE = 0
+                $bucketOut = & scoop bucket add $ScoopBucket 2>&1
+                $bucketText = ($bucketOut | ForEach-Object { "$_" }) -join "`n"
+                if ($LASTEXITCODE -ne 0 -and $bucketText -notmatch "already exists") {
+                    Write-Warning "scoop bucket add $ScoopBucket failed (exit $LASTEXITCODE):"
+                    Write-CommandTail $bucketOut 6
+                }
+            }
+            Write-Host "Installing $ScoopPkg via scoop..."
+            $global:LASTEXITCODE = 0
+            $scoopOut = & scoop install --no-update-scoop $ScoopPkg 2>&1
+            $scoopExit = $LASTEXITCODE
+            if (-not (Test-WinToolPresent $ExeName) -and -not $script:scoopUpdated) {
+                $script:scoopUpdated = $true
+                Write-Host "Refreshing Scoop buckets (quiet)..."
+                $global:LASTEXITCODE = 0
+                $updOut = & scoop update 2>&1
+                if ($LASTEXITCODE -ne 0) {
+                    Write-Warning "scoop update failed (exit $LASTEXITCODE):"
+                    Write-CommandTail $updOut 8
+                }
+                $global:LASTEXITCODE = 0
+                $scoopOut = & scoop install --no-update-scoop $ScoopPkg 2>&1
+                $scoopExit = $LASTEXITCODE
+            }
+            if (Test-WinToolPresent $ExeName) {
+                $installed = $true
+            }
+            else {
+                Write-Warning "scoop install $ScoopPkg failed (exit $scoopExit):"
+                Write-CommandTail $scoopOut 10
+            }
+        }
+    }
+    finally {
+        $ErrorActionPreference = $prevEap
     }
 
     if (-not $installed) {
@@ -451,7 +520,7 @@ command -v starship >/dev/null 2>&1 || [ -x "`$HOME/.local/bin/starship" ] || ec
                             & wsl.exe -d $distro -e /bin/bash -lc "cd '$wslRepoDir' && bash ./install.sh $tierFlag $plainArg"
                         }
                         else {
-                            & wsl.exe -d $distro -e /bin/bash -lc "curl -fsSL https://raw.githubusercontent.com/$defaultRepo/$defaultBranch/install.sh | bash -s -- $tierFlag $plainArg"
+                            & wsl.exe -d $distro -e /bin/bash -lc "curl -fsSL --retry 3 --retry-delay 1 --connect-timeout 10 https://raw.githubusercontent.com/$defaultRepo/$defaultBranch/install.sh | bash -s -- $tierFlag $plainArg"
                         }
                     }
                     elseif ($wslOut -match "__STARSHIP_MISSING__") {

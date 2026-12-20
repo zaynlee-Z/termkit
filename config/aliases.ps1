@@ -392,7 +392,24 @@ Uninstall / Restore:
                 if ($PSVersionTable.PSVersion.Major -lt 7) {
                     try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
                 }
-                Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $tmpPs1
+                $downloaded = $false
+                $lastErr = $null
+                for ($attempt = 1; $attempt -le 3; $attempt++) {
+                    try {
+                        Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $tmpPs1 -TimeoutSec 20
+                        $downloaded = $true
+                        break
+                    }
+                    catch {
+                        $lastErr = $_
+                        Remove-Item -LiteralPath $tmpPs1 -Force -ErrorAction SilentlyContinue
+                        if ($attempt -lt 3) {
+                            Write-Warning "Download retry $attempt/3 failed: $($_.Exception.Message)"
+                            Start-Sleep -Seconds $attempt
+                        }
+                    }
+                }
+                if (-not $downloaded) { throw $lastErr }
                 if ($arg2 -in @("-Full", "--full", "full")) {
                     & $tmpPs1
                 }
