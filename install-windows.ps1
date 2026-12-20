@@ -488,7 +488,24 @@ try {
     # 5. Sync WSL (copies both starship.toml and starship.plain.toml with backup; filters docker-desktop)
     if (-not $SkipWsl -and (Get-Command wsl.exe -ErrorAction SilentlyContinue)) {
         $ignoredDistros = @("docker-desktop", "docker-desktop-data", "rancher-desktop", "rancher-desktop-data", "podman-machine-default")
-        $rawDistros = @(wsl.exe -l -q 2>$null | ForEach-Object { ($_ -replace "`0", "").Trim() } | Where-Object { $_ })
+        $prevWslEap = $ErrorActionPreference
+        $wslListOut = @()
+        $wslListExit = 1
+        try {
+            $ErrorActionPreference = "Continue"
+            $global:LASTEXITCODE = 0
+            $wslListOut = @(& wsl.exe -l -q 2>$null)
+            $wslListExit = $LASTEXITCODE
+        }
+        finally {
+            $ErrorActionPreference = $prevWslEap
+        }
+        $rawDistros = @()
+        if ($wslListExit -eq 0) {
+            $rawDistros = @($wslListOut |
+                ForEach-Object { ($_ -replace "`0", "").Trim() } |
+                Where-Object { $_ -and ($_ -notmatch '(?i)(copyright|usage:|wsl\.exe|windows subsystem|^--)') -and ($_ -match '^[A-Za-z0-9._-]+$') })
+        }
         $validDistros = @($rawDistros | Where-Object { $ignoredDistros -notcontains $_ })
 
         $targets = @()
