@@ -22,16 +22,32 @@ $nf2Ver = "v2.3.3"
 $nfRawBase = "https://raw.githubusercontent.com/ryanoasis/nerd-fonts"
 
 function Find-WtSettings {
-    $candidates = @()
-    if ($env:USERPROFILE) { $candidates += Join-Path $env:USERPROFILE "scoop\persist\windows-terminal\settings\settings.json" }
-    if ($env:SCOOP) { $candidates += Join-Path $env:SCOOP "persist\windows-terminal\settings\settings.json" }
-    if ($env:SCOOP_GLOBAL) { $candidates += Join-Path $env:SCOOP_GLOBAL "persist\windows-terminal\settings\settings.json" }
+    $candidates = New-Object System.Collections.Generic.List[string]
+    if ($env:USERPROFILE) { $candidates.Add((Join-Path $env:USERPROFILE "scoop\persist\windows-terminal\settings\settings.json")) }
+    if ($env:SCOOP) { $candidates.Add((Join-Path $env:SCOOP "persist\windows-terminal\settings\settings.json")) }
+    if ($env:SCOOP_GLOBAL) { $candidates.Add((Join-Path $env:SCOOP_GLOBAL "persist\windows-terminal\settings\settings.json")) }
     if ($env:LOCALAPPDATA) {
-        $candidates += Join-Path $env:LOCALAPPDATA "Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json"
-        $candidates += Join-Path $env:LOCALAPPDATA "Packages\Microsoft.WindowsTerminalPreview_8wekyb3d8bbwe\LocalState\settings.json"
-        $candidates += Join-Path $env:LOCALAPPDATA "Microsoft\Windows Terminal\settings.json"
+        $pkgDir = Join-Path $env:LOCALAPPDATA "Packages"
+        if (Test-Path -LiteralPath $pkgDir) {
+            Get-ChildItem -LiteralPath $pkgDir -Filter "Microsoft.WindowsTerminal*" -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+                $candidates.Add((Join-Path $_.FullName "LocalState\settings.json"))
+            }
+        }
+        $candidates.Add((Join-Path $env:LOCALAPPDATA "Microsoft\Windows Terminal\settings.json"))
     }
-    return ($candidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1)
+    $wtCmd = Get-Command wt.exe -ErrorAction SilentlyContinue
+    if ($wtCmd -and $wtCmd.Source) {
+        $wtDir = Split-Path -Parent $wtCmd.Source
+        if ($wtDir) {
+            $candidates.Add((Join-Path $wtDir "settings\settings.json"))
+            $scoopRoot = Split-Path -Parent $wtDir
+            if ($scoopRoot) { $candidates.Add((Join-Path $scoopRoot "persist\windows-terminal\settings\settings.json")) }
+        }
+    }
+    foreach ($c in $candidates) {
+        if ($c -and (Test-Path -LiteralPath $c)) { return $c }
+    }
+    return $null
 }
 
 function Get-WtFontFace {

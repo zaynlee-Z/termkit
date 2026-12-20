@@ -45,10 +45,11 @@ list_themes() {
   fi
   echo "TermKit Curated Themes (Ghostty & Windows Terminal):"
   echo ""
-  local id name bg fg cur sel c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 c10 c11 c12 c13 c14 c15
+  local idx=0 id name bg fg cur sel c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 c10 c11 c12 c13 c14 c15
   while IFS='|' read -r id name bg fg cur sel c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 c10 c11 c12 c13 c14 c15; do
     [[ -z "$id" || "$id" == \#* ]] && continue
-    printf '  %-18s %-18s ' "$id" "$name"
+    idx=$((idx + 1))
+    printf '  %2d. %-18s %-18s ' "$idx" "$id" "$name"
     hex_swatch "$bg"
     hex_swatch "$c1"
     hex_swatch "$c2"
@@ -60,7 +61,7 @@ list_themes() {
   done < "$THEMES_FILE"
   echo ""
   echo "Usage:"
-  echo "  termkit theme <id>         Apply theme to Ghostty (e.g. termkit theme tokyo-night)"
+  echo "  termkit theme <id|1-9>     Apply theme to Ghostty (e.g. termkit theme 1 or tokyo-night)"
   echo "  termkit theme install-all  Install all 9 themes into Ghostty themes folder"
   echo "  termkit theme reset        Remove TermKit theme override from Ghostty config"
 }
@@ -147,13 +148,14 @@ apply_ghostty_theme() {
   req="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
   resolve_ghostty_paths
 
-  local found=0 matched_name=""
+  local found=0 matched_name="" idx=0
   local id name bg fg cur sel c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 c10 c11 c12 c13 c14 c15
   while IFS='|' read -r id name bg fg cur sel c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 c10 c11 c12 c13 c14 c15; do
     [[ -z "$id" || "$id" == \#* ]] && continue
+    idx=$((idx + 1))
     local name_lc
     name_lc="$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')"
-    if [[ "$id" == "$req" || "$name_lc" == "$req" ]]; then
+    if [[ "$req" == "$idx" || "$id" == "$req" || "$name_lc" == "$req" ]]; then
       write_ghostty_theme_file "$name" "$bg" "$fg" "$cur" "$sel" \
         "$c0" "$c1" "$c2" "$c3" "$c4" "$c5" "$c6" "$c7" \
         "$c8" "$c9" "$c10" "$c11" "$c12" "$c13" "$c14" "$c15"

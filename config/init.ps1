@@ -23,14 +23,15 @@ function _TermKit-FileStamp([string]$Path) {
 }
 
 function _TermKit-FindWtSettings {
-    $cands = @()
-    if ($env:USERPROFILE) { $cands += [IO.Path]::Combine($env:USERPROFILE, "scoop\persist\windows-terminal\settings\settings.json") }
-    if ($env:SCOOP) { $cands += [IO.Path]::Combine($env:SCOOP, "persist\windows-terminal\settings\settings.json") }
-    if ($env:SCOOP_GLOBAL) { $cands += [IO.Path]::Combine($env:SCOOP_GLOBAL, "persist\windows-terminal\settings\settings.json") }
+    $cands = New-Object System.Collections.Generic.List[string]
+    if ($env:USERPROFILE) { $cands.Add([IO.Path]::Combine($env:USERPROFILE, "scoop\persist\windows-terminal\settings\settings.json")) }
+    if ($env:SCOOP) { $cands.Add([IO.Path]::Combine($env:SCOOP, "persist\windows-terminal\settings\settings.json")) }
+    if ($env:SCOOP_GLOBAL) { $cands.Add([IO.Path]::Combine($env:SCOOP_GLOBAL, "persist\windows-terminal\settings\settings.json")) }
     if ($env:LOCALAPPDATA) {
-        $cands += [IO.Path]::Combine($env:LOCALAPPDATA, "Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json")
-        $cands += [IO.Path]::Combine($env:LOCALAPPDATA, "Packages\Microsoft.WindowsTerminalPreview_8wekyb3d8bbwe\LocalState\settings.json")
-        $cands += [IO.Path]::Combine($env:LOCALAPPDATA, "Microsoft\Windows Terminal\settings.json")
+        $cands.Add([IO.Path]::Combine($env:LOCALAPPDATA, "Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json"))
+        $cands.Add([IO.Path]::Combine($env:LOCALAPPDATA, "Packages\Microsoft.WindowsTerminalPreview_8wekyb3d8bbwe\LocalState\settings.json"))
+        $cands.Add([IO.Path]::Combine($env:LOCALAPPDATA, "Packages\Microsoft.WindowsTerminalCanary_8wekyb3d8bbwe\LocalState\settings.json"))
+        $cands.Add([IO.Path]::Combine($env:LOCALAPPDATA, "Microsoft\Windows Terminal\settings.json"))
     }
     foreach ($c in $cands) {
         if ($c -and [IO.File]::Exists($c)) { return $c }

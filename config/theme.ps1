@@ -55,16 +55,32 @@ function Load-TermKitThemes {
 }
 
 function Find-WtSettings {
-    $candidates = @()
-    if ($env:USERPROFILE) { $candidates += Join-Path $env:USERPROFILE "scoop\persist\windows-terminal\settings\settings.json" }
-    if ($env:SCOOP) { $candidates += Join-Path $env:SCOOP "persist\windows-terminal\settings\settings.json" }
-    if ($env:SCOOP_GLOBAL) { $candidates += Join-Path $env:SCOOP_GLOBAL "persist\windows-terminal\settings\settings.json" }
+    $candidates = New-Object System.Collections.Generic.List[string]
+    if ($env:USERPROFILE) { $candidates.Add((Join-Path $env:USERPROFILE "scoop\persist\windows-terminal\settings\settings.json")) }
+    if ($env:SCOOP) { $candidates.Add((Join-Path $env:SCOOP "persist\windows-terminal\settings\settings.json")) }
+    if ($env:SCOOP_GLOBAL) { $candidates.Add((Join-Path $env:SCOOP_GLOBAL "persist\windows-terminal\settings\settings.json")) }
     if ($env:LOCALAPPDATA) {
-        $candidates += Join-Path $env:LOCALAPPDATA "Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json"
-        $candidates += Join-Path $env:LOCALAPPDATA "Packages\Microsoft.WindowsTerminalPreview_8wekyb3d8bbwe\LocalState\settings.json"
-        $candidates += Join-Path $env:LOCALAPPDATA "Microsoft\Windows Terminal\settings.json"
+        $pkgDir = Join-Path $env:LOCALAPPDATA "Packages"
+        if (Test-Path -LiteralPath $pkgDir) {
+            Get-ChildItem -LiteralPath $pkgDir -Filter "Microsoft.WindowsTerminal*" -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+                $candidates.Add((Join-Path $_.FullName "LocalState\settings.json"))
+            }
+        }
+        $candidates.Add((Join-Path $env:LOCALAPPDATA "Microsoft\Windows Terminal\settings.json"))
     }
-    return ($candidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1)
+    $wtCmd = Get-Command wt.exe -ErrorAction SilentlyContinue
+    if ($wtCmd -and $wtCmd.Source) {
+        $wtDir = Split-Path -Parent $wtCmd.Source
+        if ($wtDir) {
+            $candidates.Add((Join-Path $wtDir "settings\settings.json"))
+            $scoopRoot = Split-Path -Parent $wtDir
+            if ($scoopRoot) { $candidates.Add((Join-Path $scoopRoot "persist\windows-terminal\settings\settings.json")) }
+        }
+    }
+    foreach ($c in $candidates) {
+        if ($c -and (Test-Path -LiteralPath $c)) { return $c }
+    }
+    return $null
 }
 
 $themes = Load-TermKitThemes
@@ -73,12 +89,14 @@ $req = $Action.Trim().ToLowerInvariant()
 if ($req -in @("", "list", "-l", "--list", "-h", "--help", "help")) {
     Write-Host "TermKit Curated Themes (Windows Terminal & Ghostty):"
     Write-Host ""
+    $idx = 0
     foreach ($t in $themes) {
-        Write-Host ("  {0,-18} {1,-18} bg:{2} fg:{3}" -f $t.id, $t.scheme.name, $t.scheme.background, $t.scheme.foreground)
+        $idx++
+        Write-Host ("  {0,2}. {1,-18} {2,-18} bg:{3} fg:{4}" -f $idx, $t.id, $t.scheme.name, $t.scheme.background, $t.scheme.foreground)
     }
     Write-Host ""
     Write-Host "Usage:"
-    Write-Host "  termkit theme <id>         Apply theme to Windows Terminal (live reload)"
+    Write-Host "  termkit theme <id|1-9>     Apply theme to Windows Terminal (e.g. termkit theme 2 or tokyo-night)"
     Write-Host "  termkit theme install-all  Add all 9 themes to Windows Terminal settings"
     Write-Host "  termkit theme reset        Reset default colorScheme in Windows Terminal"
     return
@@ -86,7 +104,8 @@ if ($req -in @("", "list", "-l", "--list", "-h", "--help", "help")) {
 
 $wtSettings = Find-WtSettings
 if (-not $wtSettings) {
-    throw "Windows Terminal settings.json not found. Launch Windows Terminal once, then rerun."
+    $extraHint = if (-not $env:WT_SESSION) { " (Note: current window is not Windows Terminal; 'termkit theme' applies to Windows Terminal only.)" } else { "" }
+    throw "Windows Terminal settings.json not found. Launch Windows Terminal once, then rerun.$extraHint"
 }
 
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
@@ -116,7 +135,16 @@ if ($req -in @("install-all", "all")) {
     return
 }
 
-$match = $themes | Where-Object { $_.id -eq $req -or $_.scheme.name.ToLowerInvariant() -eq $req } | Select-Object -First 1
+$match = $null
+if ($req -match '^[1-9][0-9]*$') {
+    $num = [int]$req
+    if ($num -ge 1 -and $num -le $themes.Count) {
+        $match = $themes[$num - 1]
+    }
+}
+if (-not $match) {
+    $match = $themes | Where-Object { $_.id -eq $req -or $_.scheme.name.ToLowerInvariant() -eq $req } | Select-Object -First 1
+}
 if (-not $match) {
     throw "Unknown theme '$Action'. Run 'termkit theme list' to see available themes."
 }
