@@ -78,6 +78,26 @@ function y {
         Write-Warning "yazi is not installed. Run 'termkit update -Full' or install yazi."
         return
     }
+    if (-not $env:YAZI_FILE_ONE) {
+        $fileExtra = @()
+        $gitCmd = Get-Command git.exe -ErrorAction SilentlyContinue
+        if ($gitCmd -and $gitCmd.Source) {
+            $gitRoot = Split-Path -Parent (Split-Path -Parent $gitCmd.Source)
+            if ($gitRoot) { $fileExtra += [IO.Path]::Combine($gitRoot, "usr\bin\file.exe") }
+        }
+        if ($env:ProgramFiles) { $fileExtra += [IO.Path]::Combine($env:ProgramFiles, "Git\usr\bin\file.exe") }
+        if (${env:ProgramFiles(x86)}) { $fileExtra += [IO.Path]::Combine(${env:ProgramFiles(x86)}, "Git\usr\bin\file.exe") }
+        if ($env:USERPROFILE) { $fileExtra += [IO.Path]::Combine($env:USERPROFILE, "scoop\apps\git\current\usr\bin\file.exe") }
+        if ($env:SCOOP) { $fileExtra += [IO.Path]::Combine($env:SCOOP, "apps\git\current\usr\bin\file.exe") }
+        if ($env:SCOOP_GLOBAL) { $fileExtra += [IO.Path]::Combine($env:SCOOP_GLOBAL, "apps\git\current\usr\bin\file.exe") }
+        foreach ($cand in $fileExtra) {
+            if ($cand -and [IO.File]::Exists($cand)) { $env:YAZI_FILE_ONE = $cand; break }
+        }
+        if (-not $env:YAZI_FILE_ONE) {
+            $fc = Get-Command file.exe -ErrorAction SilentlyContinue
+            if ($fc -and $fc.Source) { $env:YAZI_FILE_ONE = $fc.Source }
+        }
+    }
     $tmp = [System.IO.Path]::GetTempFileName()
     try {
         & yazi.exe @args --cwd-file="$tmp"
@@ -363,7 +383,7 @@ Uninstall / Restore:
                     Remove-Item Env:TERMKIT_PLAIN, Env:TERMKIT_AUTO_PLAIN, Env:EZA_CONFIG_DIR -ErrorAction SilentlyContinue
                     $detected = "nf2"
                     if (Get-Command _TermKit-DetectFontMode -ErrorAction SilentlyContinue) {
-                        $detected = _TermKit-DetectFontMode
+                        $detected = _TermKit-DetectFontMode -NoCache
                     }
                     if ($detected -in @("plain", "auto-plain")) {
                         if ($detected -eq "auto-plain") { $env:TERMKIT_AUTO_PLAIN = "1" }
