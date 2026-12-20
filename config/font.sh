@@ -215,6 +215,7 @@ apply_ghostty_font() {
   mkdir -p "$GHOSTTY_DIR"
   if [[ -f "$GHOSTTY_CFG" ]]; then
     cp -f "$GHOSTTY_CFG" "${GHOSTTY_CFG}.bak-${STAMP}"
+    ls -1t "${GHOSTTY_CFG}.bak-20"* 2>/dev/null | sed -n '3,999p' | while IFS= read -r _old; do [ -n "$_old" ] && rm -f "$_old"; done
     strip_ghostty_font_block "$GHOSTTY_CFG"
     disable_existing_ghostty_font "$GHOSTTY_CFG"
   fi
@@ -295,6 +296,7 @@ reset_font() {
   resolve_ghostty_cfg
   if [[ -f "$GHOSTTY_CFG" ]] && grep -q "$MARKER_START" "$GHOSTTY_CFG" 2>/dev/null; then
     cp -f "$GHOSTTY_CFG" "${GHOSTTY_CFG}.bak-${STAMP}"
+    ls -1t "${GHOSTTY_CFG}.bak-20"* 2>/dev/null | sed -n '3,999p' | while IFS= read -r _old; do [ -n "$_old" ] && rm -f "$_old"; done
     strip_ghostty_font_block "$GHOSTTY_CFG"
     restore_ghostty_font "$GHOSTTY_CFG"
     echo "Restored Ghostty font config: $GHOSTTY_CFG"

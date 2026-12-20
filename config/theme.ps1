@@ -110,6 +110,10 @@ if (-not $wtSettings) {
 
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
 Copy-Item -LiteralPath $wtSettings -Destination "$wtSettings.bak-$stamp" -Force
+$wtDir = Split-Path -Parent $wtSettings
+$wtLeaf = Split-Path -Leaf $wtSettings
+$oldBaks = @(Get-ChildItem -LiteralPath $wtDir -Filter "$wtLeaf.bak-20*" -File -ErrorAction SilentlyContinue | Sort-Object Name -Descending)
+if ($oldBaks.Count -gt 2) { $oldBaks | Select-Object -Skip 2 | Remove-Item -Force -ErrorAction SilentlyContinue }
 $json = Get-Content -LiteralPath $wtSettings -Raw | ConvertFrom-Json
 
 if ($req -in @("reset", "restore", "unset")) {

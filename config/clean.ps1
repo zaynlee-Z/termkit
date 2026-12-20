@@ -5,6 +5,7 @@
 
 param(
     [string]$Action = "",
+    [string]$SubArg = "",
     [string]$ProfilePath = ""
 )
 
@@ -67,18 +68,77 @@ function Restore-LastClean {
     }
 }
 
+function Clean-TermKitBackups([string]$Mode) {
+    $keep = if ($Mode -in @("all", "--all", "-all", "-a")) { 0 } else { 1 }
+    $docs = [Environment]::GetFolderPath("MyDocuments")
+    if ([string]::IsNullOrWhiteSpace($docs)) { $docs = [IO.Path]::Combine($HOME, "Documents") }
+
+    $targets = New-Object System.Collections.Generic.List[string]
+    $targets.Add([IO.Path]::Combine($cfgHome, "starship.toml"))
+    $targets.Add([IO.Path]::Combine($docs, "PowerShell\Microsoft.PowerShell_profile.ps1"))
+    $targets.Add([IO.Path]::Combine($docs, "WindowsPowerShell\Microsoft.PowerShell_profile.ps1"))
+    $targets.Add([IO.Path]::Combine($docs, "PowerShell\Microsoft.VSCode_profile.ps1"))
+    $targets.Add([IO.Path]::Combine($HOME, ".bashrc"))
+    if ($env:USERPROFILE) { $targets.Add([IO.Path]::Combine($env:USERPROFILE, "scoop\persist\windows-terminal\settings\settings.json")) }
+    if ($env:SCOOP) { $targets.Add([IO.Path]::Combine($env:SCOOP, "persist\windows-terminal\settings\settings.json")) }
+    if ($env:LOCALAPPDATA) {
+        $pkgDir = [IO.Path]::Combine($env:LOCALAPPDATA, "Packages")
+        if ([IO.Directory]::Exists($pkgDir)) {
+            Get-ChildItem -LiteralPath $pkgDir -Filter "Microsoft.WindowsTerminal*" -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+                $targets.Add([IO.Path]::Combine($_.FullName, "LocalState\settings.json"))
+            }
+        }
+        $targets.Add([IO.Path]::Combine($env:LOCALAPPDATA, "Microsoft\Windows Terminal\settings.json"))
+    }
+
+    $removed = 0
+    $kept = 0
+    $seenDirs = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($t in $targets) {
+        if (-not $t -or -not $seenDirs.Add($t)) { continue }
+        $dir = Split-Path -Parent $t
+        $leaf = Split-Path -Leaf $t
+        if (-not [IO.Directory]::Exists($dir)) { continue }
+        $baks = @(Get-ChildItem -LiteralPath $dir -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -like "$leaf.bak-20*" -or $_.Name -like "$leaf.bak-clean-20*" -or $_.Name -like "$leaf.bak-fnm*" } |
+            Sort-Object LastWriteTimeUtc -Descending)
+        $idx = 0
+        foreach ($b in $baks) {
+            $idx++
+            if ($idx -le $keep) {
+                $kept++
+            }
+            else {
+                Remove-Item -LiteralPath $b.FullName -Force -ErrorAction SilentlyContinue
+                $removed++
+            }
+        }
+    }
+    if ($keep -eq 0) {
+        Write-Host "Removed $removed TermKit backup file(s) (deleted all)."
+    }
+    else {
+        Write-Host "Removed $removed old TermKit backup file(s) (kept $kept latest; run 'termkit clean backups all' to delete all)."
+    }
+}
+
 $req = $Action.Trim().ToLowerInvariant()
+if ($req -in @("backups", "backup", "bak", "prune")) {
+    Clean-TermKitBackups $SubArg.Trim().ToLowerInvariant()
+    return
+}
 if ($req -in @("restore", "--restore", "-restore", "undo")) {
     Restore-LastClean
     return
 }
 if ($req -in @("-h", "--help", "help")) {
-    Write-Host "Usage: termkit clean [auto|all|preview|restore]"
-    Write-Host "  (no args)   Interactive block-level cleanup (recommended)"
-    Write-Host "  auto        Non-interactive: apply recommended (keep env/custom, drop duplicates)"
-    Write-Host "  all         Non-interactive: pure minimal template (TermKit block only)"
-    Write-Host "  preview     Read-only: show detected blocks without changing anything"
-    Write-Host "  restore     Restore the exact profile backed up by the last clean"
+    Write-Host "Usage: termkit clean [auto|all|preview|backups [all]|restore]"
+    Write-Host "  (no args)     Interactive block-level cleanup (recommended)"
+    Write-Host "  auto          Non-interactive: apply recommended (keep env/custom, drop duplicates)"
+    Write-Host "  all           Non-interactive: pure minimal template (TermKit block only)"
+    Write-Host "  preview       Read-only: show detected blocks without changing anything"
+    Write-Host "  backups [all] Clean old *.bak-* files (keeps 1 newest per file, or 'all' deletes all)"
+    Write-Host "  restore       Restore the exact profile backed up by the last clean"
     return
 }
 
@@ -340,10 +400,16 @@ if ($checkErrors -and $checkErrors.Count -gt 0) {
     return
 }
 
-# Backup original & write clean profile
+# Backup original & write clean profile (prune old clean backups to max 2)
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $bakPath = "$target.bak-clean-$stamp"
 Copy-Item -LiteralPath $target -Destination $bakPath -Force
+$tDir = Split-Path -Parent $target
+$tLeaf = Split-Path -Leaf $target
+$oldCleans = @(Get-ChildItem -LiteralPath $tDir -Filter "$tLeaf.bak-clean-20*" -File -ErrorAction SilentlyContinue | Sort-Object Name -Descending)
+if ($oldCleans.Count -gt 2) {
+    $oldCleans | Select-Object -Skip 2 | Remove-Item -Force -ErrorAction SilentlyContinue
+}
 [void][IO.Directory]::CreateDirectory($tkDir)
 [IO.File]::WriteAllText($lastCleanFile, "$target|$bakPath`r`n", [Text.UTF8Encoding]::new($false))
 [IO.File]::WriteAllText($target, $newContent, $origEnc)

@@ -7,6 +7,7 @@ set -euo pipefail
 # Standalone on-demand script (0 ms shell startup overhead).
 
 ACTION="${1:-}"
+SUB_ARG="${2:-}"
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 TK_DIR="$CONFIG_HOME/termkit"
 LAST_CLEAN_FILE="$TK_DIR/clean-last.txt"
@@ -57,18 +58,62 @@ restore_last_clean() {
   fi
 }
 
+clean_backups() {
+  local keep=1
+  if [[ "$SUB_ARG" == "all" || "$SUB_ARG" == "--all" || "$SUB_ARG" == "-a" ]]; then
+    keep=0
+  fi
+  local zdot="${ZDOTDIR:-$HOME}"
+  local targets=(
+    "$CONFIG_HOME/starship.toml"
+    "$zdot/.zshrc"
+    "$HOME/.bashrc"
+    "$HOME/.bash_profile"
+    "$CONFIG_HOME/fish/config.fish"
+    "$CONFIG_HOME/ghostty/config"
+    "$HOME/Library/Application Support/com.mitchellh.ghostty/config"
+  )
+  local removed=0 kept=0 f dir base bak idx
+  for f in "${targets[@]}"; do
+    dir="$(dirname -- "$f")"
+    base="$(basename -- "$f")"
+    [[ -d "$dir" ]] || continue
+    idx=0
+    while IFS= read -r bak; do
+      [[ -n "$bak" && -f "$bak" ]] || continue
+      idx=$((idx + 1))
+      if [[ "$idx" -le "$keep" ]]; then
+        kept=$((kept + 1))
+      else
+        rm -f "$bak"
+        removed=$((removed + 1))
+      fi
+    done < <(ls -1t "${dir}/${base}.bak-20"* "${dir}/${base}.bak-clean-20"* 2>/dev/null || true)
+  done
+  if [[ "$keep" -eq 0 ]]; then
+    echo "Removed $removed TermKit backup file(s) (deleted all)."
+  else
+    echo "Removed $removed old TermKit backup file(s) (kept $kept latest; run 'termkit clean backups all' to delete all)."
+  fi
+}
+
 case "$ACTION" in
+  backups|backup|bak|prune)
+    clean_backups
+    exit 0
+    ;;
   restore|--restore|undo)
     restore_last_clean
     exit 0
     ;;
   -h|--help|help)
-    echo "Usage: termkit clean [auto|all|preview|restore]"
-    echo "  (no args)   Interactive block-level cleanup (recommended)"
-    echo "  auto        Non-interactive: apply recommended (keep env/custom, drop duplicates)"
-    echo "  all         Non-interactive: pure minimal template (TermKit block only)"
-    echo "  preview     Read-only: show detected blocks without changing anything"
-    echo "  restore     Restore the exact rc file backed up by the last clean"
+    echo "Usage: termkit clean [auto|all|preview|backups [all]|restore]"
+    echo "  (no args)     Interactive block-level cleanup (recommended)"
+    echo "  auto          Non-interactive: apply recommended (keep env/custom, drop duplicates)"
+    echo "  all           Non-interactive: pure minimal template (TermKit block only)"
+    echo "  preview       Read-only: show detected blocks without changing anything"
+    echo "  backups [all] Clean old *.bak-* files (keeps 1 newest per file, or 'all' deletes all)"
+    echo "  restore       Restore the exact rc file backed up by the last clean"
     exit 0
     ;;
 esac
@@ -421,6 +466,7 @@ fi
 
 BAK_PATH="${TARGET_RC}.bak-clean-${STAMP}"
 cp -f "$TARGET_RC" "$BAK_PATH"
+ls -1t "${TARGET_RC}.bak-clean-20"* 2>/dev/null | sed -n '3,999p' | while IFS= read -r _old; do [ -n "$_old" ] && rm -f "$_old"; done
 mkdir -p "$TK_DIR"
 printf '%s|%s\n' "$TARGET_RC" "$BAK_PATH" > "$LAST_CLEAN_FILE"
 cp -f "$TMP_OUT" "$TARGET_RC"

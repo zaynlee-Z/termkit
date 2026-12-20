@@ -250,7 +250,7 @@ TermKit v2.0 — 轻量跨平台终端提效工具箱（系统原语 ls/cat/cd/r
   termkit --help [-cn]              查看速查表（加 -cn 显示中文说明）
   termkit status                    查看当前终端、模式、生效配置及工具状态
   termkit bench [次数]              全方位启动与提示符延迟体检（默认测 3 次）
-  termkit clean [auto|all|restore]  交互式按块清理旧 rc 重复/慢钩子（自动备份+语法校验）
+  termkit clean [backups|restore]   交互式清理旧 rc 钩子；加 backups [all] 清理多余备份文件
   termkit mode <auto|plain|nf2|nf3> 切换当前终端窗口图标模式（auto 无字体自动切 ASCII）
   termkit font [list|nf3|nf2|reset] 按需安装 Nerd Font v3/v2（默认不装，免 root）
   termkit theme [list|<主题>|install-all|reset] 切换/导入/还原 Ghostty 配色主题
@@ -321,7 +321,7 @@ Usage:
   termkit --help [-cn]              Show this quick reference (add -cn for Chinese)
   termkit status                    Show terminal mode, active config & tool status
   termkit bench [N]                 Benchmark shell startup, prompt render & slow rc hooks
-  termkit clean [auto|all|restore]  Interactive block-level rc cleaner (syntax-checked + backup)
+  termkit clean [backups|restore]   Interactive rc cleaner; 'clean backups [all]' prunes *.bak-*
   termkit mode <auto|plain|nf2|nf3> Switch icon mode (auto falls back to ASCII if no NF)
   termkit font [list|nf3|nf2|reset] Opt-in Nerd Font v3/v2 installer (user-local)
   termkit theme [list|<id>|install-all|reset]   Apply/install/reset Ghostty theme
@@ -515,7 +515,7 @@ EOF
       if [ -r "$cfg_home/termkit/clean.sh" ]; then
         local _cur_sh="bash"
         [ -n "${ZSH_VERSION:-}" ] && _cur_sh="zsh"
-        TERMKIT_CLEAN_SHELL="$_cur_sh" bash "$cfg_home/termkit/clean.sh" "${2:-}"
+        TERMKIT_CLEAN_SHELL="$_cur_sh" bash "$cfg_home/termkit/clean.sh" "${2:-}" "${3:-}"
       else
         echo "termkit clean: clean.sh not found. Run 'termkit update'." >&2
         return 1

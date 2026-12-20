@@ -189,6 +189,10 @@ function Set-WtFontFace([string]$Face) {
     if (-not $wt) { return }
     $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
     Copy-Item -LiteralPath $wt -Destination "$wt.bak-$stamp" -Force
+    $wtDir = Split-Path -Parent $wt
+    $wtLeaf = Split-Path -Leaf $wt
+    $oldBaks = @(Get-ChildItem -LiteralPath $wtDir -Filter "$wtLeaf.bak-20*" -File -ErrorAction SilentlyContinue | Sort-Object Name -Descending)
+    if ($oldBaks.Count -gt 2) { $oldBaks | Select-Object -Skip 2 | Remove-Item -Force -ErrorAction SilentlyContinue }
     $json = Get-Content -LiteralPath $wt -Raw | ConvertFrom-Json
     if (-not $json.profiles) {
         $json | Add-Member -NotePropertyName profiles -NotePropertyValue ([PSCustomObject]@{}) -Force
@@ -210,6 +214,10 @@ function Reset-WtFontFace {
     if (-not $wt) { return }
     $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
     Copy-Item -LiteralPath $wt -Destination "$wt.bak-$stamp" -Force
+    $wtDir = Split-Path -Parent $wt
+    $wtLeaf = Split-Path -Leaf $wt
+    $oldBaks = @(Get-ChildItem -LiteralPath $wtDir -Filter "$wtLeaf.bak-20*" -File -ErrorAction SilentlyContinue | Sort-Object Name -Descending)
+    if ($oldBaks.Count -gt 2) { $oldBaks | Select-Object -Skip 2 | Remove-Item -Force -ErrorAction SilentlyContinue }
     $json = Get-Content -LiteralPath $wt -Raw | ConvertFrom-Json
     if ($json.profiles -and $json.profiles.defaults -and $json.profiles.defaults.font) {
         if ($json.profiles.defaults.font.PSObject.Properties.Name -contains "face") {

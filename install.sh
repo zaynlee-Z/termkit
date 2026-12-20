@@ -323,8 +323,19 @@ resolve_repo_file() {
 
 backup_file() {
   local file="$1"
+  local keep="${2:-2}"
   if [[ -f "$file" ]]; then
     cp -f "$file" "${file}.bak-${STAMP}"
+    local dir base old count=0
+    dir="$(dirname -- "$file")"
+    base="$(basename -- "$file")"
+    while IFS= read -r old; do
+      [[ -n "$old" ]] || continue
+      count=$((count + 1))
+      if [[ "$count" -gt "$keep" ]]; then
+        rm -f "$old"
+      fi
+    done < <(ls -1t "${dir}/${base}.bak-20"* 2>/dev/null || true)
   fi
 }
 
@@ -466,7 +477,7 @@ restore_disabled_prompts() {
   rm -f "$tmp"
 }
 
-# Idempotently insert or replace a marked block in a shell rc file
+# Idempotently insert or replace a marked block in a shell rc file (skips backup if unchanged)
 upsert_block() {
   local file="$1"
   local start_m="$2"
@@ -476,9 +487,19 @@ upsert_block() {
   mkdir -p "$(dirname -- "$file")"
 
   if [[ -f "$file" ]] && grep -Fq "$start_m" "$file"; then
+    local tmp
+    tmp="$(mktemp "${TMPDIR:-/tmp}/termkit-upsert.XXXXXX")"
+    cp -f "$file" "$tmp"
+    strip_marker_block "$tmp" "$start_m" "$end_m"
+    printf '\n%s\n%s\n%s\n' "$start_m" "$block_content" "$end_m" >> "$tmp"
+    if cmp -s "$file" "$tmp"; then
+      rm -f "$tmp"
+      echo "TermKit block up-to-date: $file"
+      return 0
+    fi
     backup_file "$file"
-    strip_marker_block "$file" "$start_m" "$end_m"
-    printf '\n%s\n%s\n%s\n' "$start_m" "$block_content" "$end_m" >> "$file"
+    cat "$tmp" > "$file"
+    rm -f "$tmp"
     echo "Updated TermKit block in: $file"
     return 0
   fi
@@ -630,7 +651,7 @@ fi
 SOURCE_CONFIG="$(resolve_repo_file "$CONFIG_NAME")"
 mkdir -p "$CONFIG_HOME" "$TERMKIT_CFG_DIR"
 
-if [[ ! -f "$TARGET_CONFIG" ]] || [[ ! "$SOURCE_CONFIG" -ef "$TARGET_CONFIG" ]]; then
+if [[ ! -f "$TARGET_CONFIG" ]] || { [[ ! "$SOURCE_CONFIG" -ef "$TARGET_CONFIG" ]] && ! cmp -s "$SOURCE_CONFIG" "$TARGET_CONFIG"; }; then
   backup_file "$TARGET_CONFIG"
   cp -f "$SOURCE_CONFIG" "$TARGET_CONFIG"
   chmod 644 "$TARGET_CONFIG"

@@ -118,6 +118,26 @@ function Read-TextWithEncoding([string]$Path) {
     return @{ Content = $content; Encoding = $encoding }
 }
 
+function Backup-TermKitFile([string]$Path, [int]$Keep = 2) {
+    if (-not (Test-Path -LiteralPath $Path)) { return }
+    Copy-Item -LiteralPath $Path -Destination "$Path.bak-$stamp" -Force
+    $dir = Split-Path -Parent $Path
+    $leaf = Split-Path -Leaf $Path
+    $olds = @(Get-ChildItem -LiteralPath $dir -Filter "$leaf.bak-20*" -File -ErrorAction SilentlyContinue | Sort-Object Name -Descending)
+    if ($olds.Count -gt $Keep) {
+        $olds | Select-Object -Skip $Keep | Remove-Item -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Test-FilesEqual([string]$PathA, [string]$PathB) {
+    if (-not (Test-Path -LiteralPath $PathA) -or -not (Test-Path -LiteralPath $PathB)) { return $false }
+    $a = [IO.File]::ReadAllBytes($PathA)
+    $b = [IO.File]::ReadAllBytes($PathB)
+    if ($a.Length -ne $b.Length) { return $false }
+    for ($i = 0; $i -lt $a.Length; $i++) { if ($a[$i] -ne $b[$i]) { return $false } }
+    return $true
+}
+
 function Strip-MarkerBlock([string]$Text, [string]$StartMarker, [string]$EndMarker) {
     $pattern = "(?ms)\r?\n?" + [Regex]::Escape($StartMarker) + ".*?" + [Regex]::Escape($EndMarker) + "\r?\n?"
     return [Regex]::Replace($Text, $pattern, "")
@@ -162,7 +182,7 @@ function Disable-ConflictingPrompts([string]$Path) {
     }
 
     if ($changed -gt 0) {
-        Copy-Item -LiteralPath $Path -Destination "$Path.bak-$stamp" -Force
+        Backup-TermKitFile $Path
         [IO.File]::WriteAllText($Path, ($out -join [Environment]::NewLine), $info.Encoding)
         $script:disabledTotal += $changed
         Write-Host "Disabled $changed conflicting prompt line(s) in: $Path (reversible via -Uninstall)"
@@ -210,15 +230,19 @@ function Ensure-Profile([string]$Path) {
     $encoding = $info.Encoding
 
     if ($text.Contains($markerStart)) {
-        Copy-Item -LiteralPath $Path -Destination "$Path.bak-$stamp" -Force
         $cleaned = (Strip-MarkerBlock $text $markerStart $markerEnd).TrimEnd()
         $updated = if ($cleaned) { $cleaned + [Environment]::NewLine + [Environment]::NewLine + $profileBlock + [Environment]::NewLine } else { $profileBlock + [Environment]::NewLine }
+        if ($updated -eq $text) {
+            Write-Host "TermKit block up-to-date: $Path"
+            return
+        }
+        Backup-TermKitFile $Path
         [IO.File]::WriteAllText($Path, $updated, $encoding)
         Write-Host "Updated TermKit block in: $Path"
         return
     }
 
-    Copy-Item -LiteralPath $Path -Destination "$Path.bak-$stamp" -Force
+    Backup-TermKitFile $Path
     $sep = if ($text.Length -gt 0 -and -not $text.EndsWith("`n")) { [Environment]::NewLine + [Environment]::NewLine } elseif ($text.Length -gt 0) { [Environment]::NewLine } else { "" }
     [IO.File]::WriteAllText($Path, $text + $sep + $profileBlock + [Environment]::NewLine, $encoding)
     Write-Host "Configured: $Path"
@@ -231,7 +255,7 @@ function Remove-ProfileBlock([string]$Path) {
     $hasD = $info.Content.Contains("[termkit-disabled]")
     if (-not $hasM -and -not $hasD) { return }
 
-    Copy-Item -LiteralPath $Path -Destination "$Path.bak-$stamp" -Force
+    Backup-TermKitFile $Path
     if ($hasM) {
         $cleaned = (Strip-MarkerBlock $info.Content $markerStart $markerEnd).TrimEnd()
         if ($cleaned) { $cleaned += [Environment]::NewLine }
@@ -416,10 +440,12 @@ try {
     $sourceConfig = Resolve-RepoFile $configName
     New-Item -ItemType Directory -Path $configDir, $termkitCfgDir -Force | Out-Null
 
-    if (Test-Path -LiteralPath $configPath) {
-        Copy-Item -LiteralPath $configPath -Destination "$configPath.bak-$stamp" -Force
+    if (-not (Test-FilesEqual $sourceConfig $configPath)) {
+        if (Test-Path -LiteralPath $configPath) {
+            Backup-TermKitFile $configPath
+        }
+        Copy-Item -LiteralPath $sourceConfig -Destination $configPath -Force
     }
-    Copy-Item -LiteralPath $sourceConfig -Destination $configPath -Force
 
     if (-not $Plain) {
         $sourcePlain = Resolve-RepoFile "starship.plain.toml"
@@ -488,11 +514,13 @@ try {
         $gbBlockLf = ($markerStart + "`n" + $gbBody + "`n" + $markerEnd) + "`n"
         if (Test-Path -LiteralPath $gitBashRc) {
             $rcText = [IO.File]::ReadAllText($gitBashRc)
-            Copy-Item -LiteralPath $gitBashRc -Destination "$gitBashRc.bak-$stamp" -Force
             $cleaned = (Strip-MarkerBlock $rcText $markerStart $markerEnd).TrimEnd() -replace "`r`n", "`n"
             $newContent = if ($cleaned) { $cleaned + "`n`n" + $gbBlockLf } else { $gbBlockLf }
-            [IO.File]::WriteAllText($gitBashRc, $newContent, [Text.UTF8Encoding]::new($false))
-            Write-Host "Configured Git Bash: $gitBashRc"
+            if ($newContent -ne ($rcText -replace "`r`n", "`n")) {
+                Backup-TermKitFile $gitBashRc
+                [IO.File]::WriteAllText($gitBashRc, $newContent, [Text.UTF8Encoding]::new($false))
+                Write-Host "Configured Git Bash: $gitBashRc"
+            }
         }
         else {
             [IO.File]::WriteAllText($gitBashRc, $gbBlockLf, [Text.UTF8Encoding]::new($false))
@@ -540,8 +568,17 @@ try {
 cfg_dir="`${XDG_CONFIG_HOME:-`$HOME/.config}"
 cfg_file="`$cfg_dir/starship.toml"
 mkdir -p "`$cfg_dir"
-if [ -f "`$cfg_file" ]; then cp -f "`$cfg_file" "`$cfg_file.bak-$stamp"; fi
-printf '%s' '$b64Main' | base64 -d > "`$cfg_file"
+tmp_main="`$cfg_dir/.starship.toml.tmp"
+printf '%s' '$b64Main' | base64 -d > "`$tmp_main"
+if [ ! -f "`$cfg_file" ] || ! cmp -s "`$tmp_main" "`$cfg_file"; then
+  if [ -f "`$cfg_file" ]; then
+    cp -f "`$cfg_file" "`$cfg_file.bak-$stamp"
+    ls -1t "`$cfg_file.bak-20"* 2>/dev/null | sed -n '3,999p' | xargs -r rm -f 2>/dev/null || true
+  fi
+  mv -f "`$tmp_main" "`$cfg_file"
+else
+  rm -f "`$tmp_main"
+fi
 printf '%s' '$b64Plain' | base64 -d > "`$cfg_dir/starship.plain.toml"
 chmod 644 "`$cfg_file" "`$cfg_dir/starship.plain.toml"
 command -v starship >/dev/null 2>&1 || [ -x "`$HOME/.local/bin/starship" ] || echo "__STARSHIP_MISSING__"
