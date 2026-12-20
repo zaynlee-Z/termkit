@@ -249,6 +249,7 @@ TermKit v2.0 — 轻量跨平台终端提效工具箱（系统原语 ls/cat/cd/r
 用法:
   termkit --help [-cn]              查看速查表（加 -cn 显示中文说明）
   termkit status                    查看当前终端、模式、生效配置及工具状态
+  termkit bench [次数]              全方位启动与提示符延迟体检（默认测 3 次）
   termkit mode <auto|plain|nf2|nf3> 切换当前终端窗口图标模式（auto 无字体自动切 ASCII）
   termkit font [list|nf3|nf2|reset] 按需安装 Nerd Font v3/v2（默认不装，免 root）
   termkit theme [list|<主题>|install-all|reset] 切换/导入/还原 Ghostty 配色主题
@@ -318,6 +319,7 @@ TermKit v2.0 — Cross-platform terminal toolkit (ls/cat/cd/rm/grep/find are unt
 Usage:
   termkit --help [-cn]              Show this quick reference (add -cn for Chinese)
   termkit status                    Show terminal mode, active config & tool status
+  termkit bench [N]                 Benchmark shell startup, prompt render & slow rc hooks
   termkit mode <auto|plain|nf2|nf3> Switch icon mode (auto falls back to ASCII if no NF)
   termkit font [list|nf3|nf2|reset] Opt-in Nerd Font v3/v2 installer (user-local)
   termkit theme [list|<id>|install-all|reset]   Apply/install/reset Ghostty theme
@@ -506,6 +508,16 @@ EOF
         . "$cfg_home/termkit/aliases.sh"
       fi
       echo "Reloaded aliases in current window (reopen terminal if prompt/init changed)."
+      ;;
+    bench)
+      if [ -r "$cfg_home/termkit/bench.sh" ]; then
+        local _cur_sh="bash"
+        [ -n "${ZSH_VERSION:-}" ] && _cur_sh="zsh"
+        TERMKIT_BENCH_SHELL="$_cur_sh" bash "$cfg_home/termkit/bench.sh" "${2:-3}"
+      else
+        echo "termkit bench: bench.sh not found. Run 'termkit update'." >&2
+        return 1
+      fi
       ;;
     refresh)
       local cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/termkit"

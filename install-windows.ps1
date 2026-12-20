@@ -425,7 +425,7 @@ try {
         Copy-Item -LiteralPath $sourcePlain -Destination $plainPath -Force
     }
 
-    foreach ($rel in @("config/init.ps1", "config/build-cache.ps1", "config/aliases.ps1", "config/themes.conf", "config/theme.ps1", "config/font.ps1")) {
+    foreach ($rel in @("config/init.ps1", "config/build-cache.ps1", "config/aliases.ps1", "config/themes.conf", "config/theme.ps1", "config/font.ps1", "config/bench.ps1")) {
         $src = Resolve-RepoFile $rel
         $dest = Join-Path $termkitCfgDir (Split-Path -Leaf $rel)
         Copy-Item -LiteralPath $src -Destination $dest -Force

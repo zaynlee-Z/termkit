@@ -637,13 +637,13 @@ if [[ "$PLAIN_MODE" -eq 0 ]]; then
   fi
 fi
 
-for rel in config/init.zsh config/init.bash config/init.fish config/aliases.sh config/aliases.fish config/themes.conf config/theme.sh config/font.sh; do
+for rel in config/init.zsh config/init.bash config/init.fish config/aliases.sh config/aliases.fish config/themes.conf config/theme.sh config/font.sh config/bench.sh; do
   src="$(resolve_repo_file "$rel")"
   dest="$TERMKIT_CFG_DIR/$(basename -- "$rel")"
   cp -f "$src" "$dest"
   chmod 644 "$dest"
 done
-chmod 755 "$TERMKIT_CFG_DIR/theme.sh" "$TERMKIT_CFG_DIR/font.sh"
+chmod 755 "$TERMKIT_CFG_DIR/theme.sh" "$TERMKIT_CFG_DIR/font.sh" "$TERMKIT_CFG_DIR/bench.sh"
 
 mkdir -p "$TERMKIT_CFG_DIR/eza"
 src_eza_theme="$(resolve_repo_file "config/eza-theme.yml")"

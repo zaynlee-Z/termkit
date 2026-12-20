@@ -216,6 +216,7 @@ TermKit v2.0 - 轻量跨平台终端提效工具箱（系统原语 ls/cat/cd/rm/
 用法:
   termkit --help [-cn]              查看速查表（加 -cn 显示中文说明）
   termkit status                    查看当前终端、模式、生效配置及工具状态
+  termkit bench [次数]              全方位启动与提示符延迟体检（默认测 3 次）
   termkit mode <auto|plain|nf2|nf3> 切换当前终端窗口图标模式（auto 无字体自动切 ASCII）
   termkit font [list|nf3|nf2|reset] 按需安装 Nerd Font v3/v2（默认不装，免管理员）
   termkit theme [list|<主题>|install-all|reset] 切换/导入/还原 Windows Terminal 主题
@@ -288,6 +289,7 @@ TermKit v2.0 - Cross-platform terminal toolkit (ls/cat/cd/rm/gc/gp/gl are untouc
 Usage:
   termkit --help [-cn]              Show this quick reference (add -cn for Chinese)
   termkit status                    Show active config & tool status
+  termkit bench [N]                 Benchmark shell startup, prompt render & slow profile lines
   termkit mode <auto|plain|nf2|nf3> Switch icon mode (auto falls back to ASCII if no NF)
   termkit font [list|nf3|nf2|reset] Opt-in Nerd Font v3/v2 installer (user-local)
   termkit theme [list|<id>|install-all|reset]   Apply/install/reset Windows Terminal theme
@@ -500,6 +502,16 @@ Uninstall / Restore:
             $aliasFile = Join-Path $cfgHome "termkit\aliases.ps1"
             if (Test-Path -LiteralPath $aliasFile) { . $aliasFile }
             Write-Output "Reloaded aliases in current window (reopen pwsh if prompt/init changed)."
+        }
+        "bench" {
+            $benchScript = Join-Path $cfgHome "termkit\bench.ps1"
+            if (Test-Path -LiteralPath $benchScript) {
+                $runs = if ($arg2 -match '^[1-9][0-9]*$') { [int]$arg2 } else { 3 }
+                & $benchScript -Runs $runs
+            }
+            else {
+                Write-Error "termkit bench: bench.ps1 not found. Run 'termkit update'."
+            }
         }
         "refresh" {
             $cacheDir = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA "termkit\cache" } else { Join-Path $HOME ".cache\termkit\init" }
