@@ -156,13 +156,8 @@ if (( ! ${+_comps} )); then
   fi
   unset _tk_zcompdump _tk_comp_fresh
 fi
-zmodload zsh/complist 2>/dev/null || true
 zstyle ':completion:*' menu select
 zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}'
-bindkey -M menuselect '^[[A' up-line-or-history '^[OA' up-line-or-history 2>/dev/null || true
-bindkey -M menuselect '^[[B' down-line-or-history '^[OB' down-line-or-history 2>/dev/null || true
-bindkey -M menuselect '^[[C' forward-char '^[OC' forward-char 2>/dev/null || true
-bindkey -M menuselect '^[[D' backward-char '^[OD' backward-char 2>/dev/null || true
 
 autoload -Uz up-line-or-beginning-search down-line-or-beginning-search
 zle -N up-line-or-beginning-search
