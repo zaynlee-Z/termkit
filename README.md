@@ -64,6 +64,7 @@ irm https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install-windows.ps1
 ```bash
 # Unix 常用参数（本地 ./install.sh 或 curl ... | bash -s -- <参数>）
 --skip yazi,btm    # 过滤跳过指定工具（支持逗号分隔，或设 TERMKIT_SKIP=yazi,btm）
+--theme tokyo-night # 可选：安装时顺便为 Ghostty 应用配色主题（默认不修改终端配色）
 --plain            # 全终端强制纯 ASCII 无图标
 --no-tools         # 跳过安装全部 10 个可选 CLI 工具
 --no-zsh-plugins   # 不安装 Zsh 自动建议/语法高亮插件
@@ -78,6 +79,7 @@ irm https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install-windows.ps1
 # Windows 常用参数（.\install-windows.ps1，远程 irm | iex 可用 $env:TERMKIT_SKIP="yazi,btm"）
 -Tier Minimal      # 切换档位：Full (默认) | Standard | Minimal
 -Skip yazi,btm     # 过滤跳过指定工具（逗号分隔）
+-Theme tokyo-night # 可选：安装时顺便为 Windows Terminal 应用配色主题（默认不修改终端配色）
 -Plain             # 强制纯 ASCII 无图标
 -NoTools           # 跳过安装全部 10 个可选 CLI 工具
 -NoPkgMgr          # 不自动补装 Scoop
@@ -110,7 +112,21 @@ irm https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install-windows.ps1
 | | `btm` / `jq` | 交互式系统监控 TUI / JSON 格式化过滤 | `bottom` / `jq`（按需启动，0 开壳开销） |
 | **Git** | `gst` / `gd` / `gds` / `glog [-N]` | `status -sb` / `diff` / `--staged`（`delta` 高亮） / 紧凑提交图（如 `glog -5`） | 原生 `git` |
 | | `lg` | 交互式 Git TUI（暂存块/分支/冲突/历史） | `lazygit`（按需启动，0 开壳开销） |
-| **帮助与管理** | `termkit --help [-cn]` / `status` / `mode` / `update` / `refresh` | 中英文速查 / 状态 / 切模式 / 手动更新 / 清缓存 | 全平台内置 |
+| **帮助与管理** | `termkit --help [-cn]` / `status` / `mode` / `theme` / `update` / `refresh` | 中英文速查 / 状态 / 图标模式 / 终端主题 / 更新 / 清缓存 | 全平台内置 |
+
+### 可选终端配色主题（Ghostty & Windows Terminal 独立切换）
+
+> 默认一键安装**不会**改动你的终端配色；需要时可随时用独立命令 `termkit theme` 切换（自动备份配置文件，支持 `reset` 还原），也可在安装时加 `--theme <id>` / `-Theme <id>` 一步到位。
+
+内置 **9 套精选配色**（Ghostty 与 Windows Terminal 共享同一份色板）：
+`tokyo-night` · `termius-dark` · `aura` · `one-dark` · `one-light` · `github-dark` · `github-light` · `catppuccin-mocha` · `kanagawa`
+
+```bash
+termkit theme list           # 查看全部 9 套主题及色块预览
+termkit theme tokyo-night    # 应用主题（WT 秒级实时变色；Ghostty 按 Cmd/Ctrl+Shift+, 重载）
+termkit theme install-all    # 一次性导入全部 9 套主题，供 GUI 设置里随时挑选
+termkit theme reset          # 还原原终端配色配置
+```
 
 ### 一键卸载与还原
 
@@ -190,6 +206,7 @@ Full install is enabled by default; pass a tier or opt-out flag on constrained/o
 ```bash
 # Unix flags (./install.sh or curl ... | bash -s -- <flag>)
 --skip yazi,btm    # Skip specific tools (comma-separated, or TERMKIT_SKIP=yazi,btm)
+--theme tokyo-night # Optional: apply a curated Ghostty theme (default install leaves themes untouched)
 --plain            # Force pure-ASCII (no icons) across all terminals
 --no-tools         # Skip installing all 10 optional CLI tools
 --no-zsh-plugins   # Skip zsh-autosuggestions & zsh-syntax-highlighting
@@ -204,6 +221,7 @@ Full install is enabled by default; pass a tier or opt-out flag on constrained/o
 # Windows flags (.\install-windows.ps1; for irm | iex use $env:TERMKIT_SKIP="yazi,btm")
 -Tier Minimal      # Select tier: Full (default) | Standard | Minimal
 -Skip yazi,btm     # Skip specific tools (comma-separated)
+-Theme tokyo-night # Optional: apply a curated Windows Terminal theme (default leaves themes untouched)
 -Plain             # Force pure-ASCII (no icons)
 -NoTools           # Skip installing all 10 optional CLI tools
 -NoPkgMgr          # Skip auto-bootstrapping Scoop
@@ -236,7 +254,21 @@ Full install is enabled by default; pass a tier or opt-out flag on constrained/o
 | | `btm` / `jq` | Interactive system monitor TUI / JSON processor | `bottom` / `jq` (0 ms shell startup cost) |
 | **Git** | `gst` / `gd` / `gds` / `glog [-N]` | `status -sb` / `diff` / `--staged` (`delta` highlighted) / graph log (`glog -5`) | Native `git` |
 | | `lg` | Interactive Git TUI (stage hunks, branches, conflicts, log) | `lazygit` (0 ms shell startup cost) |
-| **CLI** | `termkit --help [-cn]` / `status` / `mode` / `update` / `refresh` | Cheat sheet / status / mode / manual update / clear cache | Built-in everywhere |
+| **CLI** | `termkit --help [-cn]` / `status` / `mode` / `theme` / `update` / `refresh` | Cheat sheet / status / icon mode / themes / update / clear cache | Built-in everywhere |
+
+### Optional Terminal Themes (Ghostty & Windows Terminal)
+
+> Default installation **never** modifies your terminal color scheme. Switch anytime via `termkit theme` (with automatic backups and `reset`), or opt in during installation via `--theme <id>` / `-Theme <id>`.
+
+Includes **9 curated palettes** shared across Ghostty and Windows Terminal:
+`tokyo-night` · `termius-dark` · `aura` · `one-dark` · `one-light` · `github-dark` · `github-light` · `catppuccin-mocha` · `kanagawa`
+
+```bash
+termkit theme list           # List all 9 themes with color swatches
+termkit theme tokyo-night    # Apply theme (WT reloads live; Ghostty reloads via Cmd/Ctrl+Shift+,)
+termkit theme install-all    # Import all 9 themes for picking in GUI settings
+termkit theme reset          # Restore original terminal theme config
+```
 
 ### One-Click Uninstall & Restore
 

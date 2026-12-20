@@ -39,6 +39,7 @@ NO_ZSH_PLUGINS=0
 NO_BREW=0
 CHECK_MODE=0
 SKIP_TOOLS="${TERMKIT_SKIP:-}"
+THEME_NAME="${TERMKIT_THEME:-}"
 TARGET_SHELL="auto"
 
 STAMP="$(date +%Y%m%d-%H%M%S)"
@@ -69,6 +70,7 @@ Options:
   --check, --preview  Read-only diagnostic & live prompt preview (changes nothing)
   --plain, --ascii    Force pure-ASCII config (no icons / no Nerd Font) everywhere
   --skip <list>       Skip specific tools (comma-separated, e.g. --skip yazi,lazygit,btm,jq)
+  --theme <id>        Optional: apply a curated Ghostty theme (run 'termkit theme list')
   --no-tools          Skip installing all optional CLI tools
   --no-zsh-plugins    Skip installing zsh-autosuggestions & zsh-syntax-highlighting
   --no-brew           Skip auto-installing Homebrew on macOS when missing
@@ -103,6 +105,7 @@ TermKit — 轻量跨平台终端提效工具箱（Starship + 10 个 CLI 工具 
   --check, --preview  只读诊断与效果预览（不修改任何文件）
   --plain, --ascii    全终端强制纯 ASCII 无图标配置
   --skip <列表>       过滤跳过指定工具（逗号分隔，如 --skip yazi,lazygit,btm,jq）
+  --theme <主题名>    可选：同时为 Ghostty 应用内置配色主题（默认不修改终端配色）
   --no-tools          跳过安装全部可选 CLI 工具
   --no-zsh-plugins    跳过安装 Zsh 自动建议与语法高亮插件
   --no-brew           macOS 下不自动安装 Homebrew
@@ -156,6 +159,14 @@ while [[ $# -gt 0 ]]; do
       else
         SKIP_TOOLS="$2"
       fi
+      shift 2
+      ;;
+    --theme)
+      if [[ $# -lt 2 ]]; then
+        echo "Error: --theme requires a theme id (e.g. --theme tokyo-night)" >&2
+        exit 1
+      fi
+      THEME_NAME="$2"
       shift 2
       ;;
     --no-zsh-plugins)
@@ -614,12 +625,13 @@ if [[ "$PLAIN_MODE" -eq 0 ]]; then
   fi
 fi
 
-for rel in config/init.zsh config/init.bash config/init.fish config/aliases.sh config/aliases.fish; do
+for rel in config/init.zsh config/init.bash config/init.fish config/aliases.sh config/aliases.fish config/themes.conf config/theme.sh; do
   src="$(resolve_repo_file "$rel")"
   dest="$TERMKIT_CFG_DIR/$(basename -- "$rel")"
   cp -f "$src" "$dest"
   chmod 644 "$dest"
 done
+chmod 755 "$TERMKIT_CFG_DIR/theme.sh"
 
 mkdir -p "$TERMKIT_CFG_DIR/eza"
 src_eza_theme="$(resolve_repo_file "config/eza-theme.yml")"
@@ -1132,6 +1144,11 @@ if should_configure_zsh; then
 fi
 if should_configure_fish; then
   configure_fish
+fi
+
+# Optional: apply Ghostty theme ONLY when explicitly requested via --theme
+if [[ -n "$THEME_NAME" ]] && [[ -x "$TERMKIT_CFG_DIR/theme.sh" ]]; then
+  bash "$TERMKIT_CFG_DIR/theme.sh" "$THEME_NAME" || true
 fi
 
 # Clear stale init cache so next shell open generates fresh cached hooks

@@ -8,6 +8,7 @@ param(
     [switch]$InitWsl,
     [switch]$Plain,
     [string[]]$Skip,
+    [string]$Theme,
     [switch]$NoTools,
     [switch]$NoPkgMgr,
     [switch]$NoInstall,
@@ -21,6 +22,7 @@ $defaultRepo = if ($env:TERMKIT_REPO) { $env:TERMKIT_REPO } else { "zaynlee-Z/te
 $defaultBranch = if ($env:TERMKIT_BRANCH) { $env:TERMKIT_BRANCH } else { "main" }
 if ($env:TERMKIT_PLAIN -eq "1") { $Plain = $true }
 if ($env:TERMKIT_TIER -in @("Full", "Standard", "Minimal")) { $Tier = $env:TERMKIT_TIER }
+if (-not $Theme -and $env:TERMKIT_THEME) { $Theme = $env:TERMKIT_THEME }
 
 $skipSet = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
 $rawSkip = @()
@@ -351,7 +353,7 @@ try {
         Copy-Item -LiteralPath $sourcePlain -Destination $plainPath -Force
     }
 
-    foreach ($rel in @("config/init.ps1", "config/aliases.ps1")) {
+    foreach ($rel in @("config/init.ps1", "config/aliases.ps1", "config/themes.conf", "config/theme.ps1")) {
         $src = Resolve-RepoFile $rel
         $dest = Join-Path $termkitCfgDir (Split-Path -Leaf $rel)
         Copy-Item -LiteralPath $src -Destination $dest -Force
@@ -364,6 +366,14 @@ try {
     # 3. Configure PowerShell profiles
     foreach ($p in $profileTargets) {
         Ensure-Profile $p
+    }
+
+    # Optional: apply Windows Terminal theme ONLY when explicitly requested via -Theme
+    if ($Theme) {
+        $themeScript = Join-Path $termkitCfgDir "theme.ps1"
+        if (Test-Path -LiteralPath $themeScript) {
+            try { & $themeScript -Action $Theme } catch { Write-Warning "Theme apply skipped: $($_.Exception.Message)" }
+        }
     }
 
     # Clear stale init cache
