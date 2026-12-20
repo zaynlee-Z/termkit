@@ -217,6 +217,7 @@ function run(argv) {
   prof.setObjectForKey($(blur), 'BackgroundBlurInactive');
   prof.setObjectForKey($(alpha), 'BackgroundAlphaInactive');
   prof.setObjectForKey($(true), 'UseBrightBold');
+  prof.setObjectForKey($(false), 'UseBoldFonts');
 
   var ansiKeys = [
     'ANSIBlackColor', 'ANSIRedColor', 'ANSIGreenColor', 'ANSIYellowColor',
