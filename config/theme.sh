@@ -147,12 +147,102 @@ restore_ghostty_theme() {
   rm -f "$tmp"
 }
 
+apply_apple_terminal_palette() {
+  [[ "$(uname -s 2>/dev/null)" == "Darwin" ]] || return 0
+  command -v osascript >/dev/null 2>&1 || return 0
+
+  local prof_name="$1" alpha="$2" blur="$3"
+  local bg="$4" fg="$5" cur="$6" sel="$7"
+  shift 7
+
+  local tk_dir="$CONFIG_HOME/termkit"
+  local term_bak="$tk_dir/apple-terminal-theme.orig"
+  mkdir -p "$tk_dir"
+  if [[ ! -f "$term_bak" ]]; then
+    local orig_def orig_start
+    orig_def="$(defaults read com.apple.Terminal "Default Window Settings" 2>/dev/null || echo Basic)"
+    orig_start="$(defaults read com.apple.Terminal "Startup Window Settings" 2>/dev/null || echo Basic)"
+    printf '%s|%s\n' "$orig_def" "$orig_start" > "$term_bak"
+  fi
+
+  osascript -l JavaScript - "$prof_name" "$alpha" "$blur" "$bg" "$fg" "$cur" "$sel" "$@" <<'JXA' >/dev/null 2>&1 || true
+ObjC.import('Foundation');
+ObjC.import('AppKit');
+
+function hexToData(hex, alpha) {
+  hex = String(hex).replace(/^#/, '');
+  var r = parseInt(hex.slice(0, 2), 16) / 255.0;
+  var g = parseInt(hex.slice(2, 4), 16) / 255.0;
+  var b = parseInt(hex.slice(4, 6), 16) / 255.0;
+  var col = $.NSColor.colorWithSRGBRedGreenBlueAlpha(r, g, b, alpha);
+  return $.NSKeyedArchiver.archivedDataWithRootObjectRequiringSecureCodingError(col, true, null);
+}
+
+function run(argv) {
+  var profName = String(argv[0]);
+  var alpha = parseFloat(argv[1]);
+  var blur = parseFloat(argv[2]);
+  var bg = argv[3], fg = argv[4], cur = argv[5], sel = argv[6];
+  var c = [];
+  for (var i = 0; i < 16; i++) c.push(argv[7 + i]);
+
+  var defs = $.NSUserDefaults.alloc.initWithSuiteName('com.apple.Terminal');
+  var existing = defs.dictionaryForKey('Window Settings');
+  var winSettings = existing && !existing.isNil()
+    ? existing.mutableCopy
+    : $.NSMutableDictionary.dictionary;
+
+  var baseName = defs.stringForKey('Default Window Settings');
+  var baseKey = (baseName && !baseName.isNil()) ? ObjC.unwrap(baseName) : 'Basic';
+  if (baseKey.indexOf('TermKit-') === 0) baseKey = 'Pro';
+  var baseDict = winSettings.objectForKey(baseKey);
+  if (!baseDict || baseDict.isNil()) baseDict = winSettings.objectForKey('Pro');
+  if (!baseDict || baseDict.isNil()) baseDict = winSettings.objectForKey('Basic');
+
+  var prof = (baseDict && !baseDict.isNil())
+    ? baseDict.mutableCopy
+    : $.NSMutableDictionary.dictionary;
+
+  prof.setObjectForKey(profName, 'name');
+  prof.setObjectForKey('Window Settings', 'type');
+  prof.setObjectForKey(hexToData(bg, alpha), 'BackgroundColor');
+  prof.setObjectForKey(hexToData(fg, 1.0), 'TextColor');
+  prof.setObjectForKey(hexToData(fg, 1.0), 'TextBoldColor');
+  prof.setObjectForKey(hexToData(cur, 1.0), 'CursorColor');
+  prof.setObjectForKey(hexToData(sel, 0.7), 'SelectionColor');
+  prof.setObjectForKey($(blur), 'BackgroundBlur');
+  prof.setObjectForKey($(blur), 'BackgroundBlurInactive');
+  prof.setObjectForKey($(alpha), 'BackgroundAlphaInactive');
+  prof.setObjectForKey($(true), 'UseBrightBold');
+
+  var ansiKeys = [
+    'ANSIBlackColor', 'ANSIRedColor', 'ANSIGreenColor', 'ANSIYellowColor',
+    'ANSIBlueColor', 'ANSIMagentaColor', 'ANSICyanColor', 'ANSIWhiteColor',
+    'ANSIBrightBlackColor', 'ANSIBrightRedColor', 'ANSIBrightGreenColor', 'ANSIBrightYellowColor',
+    'ANSIBrightBlueColor', 'ANSIBrightMagentaColor', 'ANSIBrightCyanColor', 'ANSIBrightWhiteColor'
+  ];
+  for (var k = 0; k < 16; k++) {
+    prof.setObjectForKey(hexToData(c[k], 1.0), ansiKeys[k]);
+  }
+
+  winSettings.setObjectForKey(prof, profName);
+  defs.setObjectForKey(winSettings, 'Window Settings');
+  defs.setObjectForKey(profName, 'Default Window Settings');
+  defs.setObjectForKey(profName, 'Startup Window Settings');
+  defs.synchronize;
+}
+JXA
+}
+
 apply_ghostty_theme() {
   local req
   req="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
   resolve_ghostty_paths
 
   local found=0 matched_name="" idx=0
+  local m_bg="" m_fg="" m_cur="" m_sel=""
+  local m_c0="" m_c1="" m_c2="" m_c3="" m_c4="" m_c5="" m_c6="" m_c7=""
+  local m_c8="" m_c9="" m_c10="" m_c11="" m_c12="" m_c13="" m_c14="" m_c15=""
   local id name bg fg cur sel c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 c10 c11 c12 c13 c14 c15
   while IFS='|' read -r id name bg fg cur sel c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 c10 c11 c12 c13 c14 c15; do
     [[ -z "$id" || "$id" == \#* ]] && continue
@@ -164,6 +254,9 @@ apply_ghostty_theme() {
         "$c0" "$c1" "$c2" "$c3" "$c4" "$c5" "$c6" "$c7" \
         "$c8" "$c9" "$c10" "$c11" "$c12" "$c13" "$c14" "$c15"
       matched_name="$name"
+      m_bg="$bg"; m_fg="$fg"; m_cur="$cur"; m_sel="$sel"
+      m_c0="$c0"; m_c1="$c1"; m_c2="$c2"; m_c3="$c3"; m_c4="$c4"; m_c5="$c5"; m_c6="$c6"; m_c7="$c7"
+      m_c8="$c8"; m_c9="$c9"; m_c10="$c10"; m_c11="$c11"; m_c12="$c12"; m_c13="$c13"; m_c14="$c14"; m_c15="$c15"
       found=1
       break
     fi
@@ -183,9 +276,15 @@ apply_ghostty_theme() {
   fi
   printf '\n%s\ntheme = TermKit-%s\n%s\n' "$MARKER_START" "$matched_name" "$MARKER_END" >> "$GHOSTTY_CFG"
 
-  echo "Applied Ghostty theme: $matched_name (TermKit-$matched_name)"
-  echo "  Config : $GHOSTTY_CFG"
-  echo "  Reload : Press Cmd+Shift+, (macOS) or Ctrl+Shift+, (Linux) in Ghostty"
+  echo "Applied theme: $matched_name (TermKit-$matched_name)"
+  echo "  Ghostty      : $GHOSTTY_CFG (Cmd+Shift+, or Cmd+Q to reload)"
+  if [[ "$(uname -s 2>/dev/null)" == "Darwin" ]]; then
+    apply_apple_terminal_palette "TermKit-${matched_name}" "1.0" "0.0" \
+      "$m_bg" "$m_fg" "$m_cur" "$m_sel" \
+      "$m_c0" "$m_c1" "$m_c2" "$m_c3" "$m_c4" "$m_c5" "$m_c6" "$m_c7" \
+      "$m_c8" "$m_c9" "$m_c10" "$m_c11" "$m_c12" "$m_c13" "$m_c14" "$m_c15"
+    echo "  Terminal.app : Synced exact 16-color palette as 'TermKit-${matched_name}' (Cmd+Q & reopen Terminal)"
+  fi
 }
 
 install_all_ghostty() {
@@ -247,24 +346,45 @@ background-blur = ${blur_val}
 ${MARKER_END}
 EOF
 
-  # 2. Apple Terminal.app: switch to native macOS built-in glass/blur template (with backup for reset)
-  local tk_dir="$CONFIG_HOME/termkit"
-  local term_bak="$tk_dir/apple-terminal-theme.orig"
-  mkdir -p "$tk_dir"
-  if [[ ! -f "$term_bak" ]]; then
-    local orig_def orig_start
-    orig_def="$(defaults read com.apple.Terminal "Default Window Settings" 2>/dev/null || echo Basic)"
-    orig_start="$(defaults read com.apple.Terminal "Startup Window Settings" 2>/dev/null || echo Basic)"
-    printf '%s|%s\n' "$orig_def" "$orig_start" > "$term_bak"
+  # 2. Apple Terminal.app: apply matching modern 16-color palette + frosted glass blur (fixes legacy 1990s VGA colors!)
+  local target_id="github-dark"
+  if [[ "$appearance" != "Dark" ]]; then
+    target_id="github-light"
   fi
-  defaults write com.apple.Terminal "Default Window Settings" -string "$term_profile" 2>/dev/null || true
-  defaults write com.apple.Terminal "Startup Window Settings" -string "$term_profile" 2>/dev/null || true
+  local id name bg fg cur sel c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 c10 c11 c12 c13 c14 c15
+  local synced_term=0
+  while IFS='|' read -r id name bg fg cur sel c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 c10 c11 c12 c13 c14 c15; do
+    [[ -z "$id" || "$id" == \#* ]] && continue
+    if [[ "$id" == "$target_id" ]]; then
+      apply_apple_terminal_palette "TermKit-macOS Glass" "0.78" "0.65" \
+        "$bg" "$fg" "$cur" "$sel" \
+        "$c0" "$c1" "$c2" "$c3" "$c4" "$c5" "$c6" "$c7" \
+        "$c8" "$c9" "$c10" "$c11" "$c12" "$c13" "$c14" "$c15"
+      synced_term=1
+      break
+    fi
+  done < "$THEMES_FILE"
+
+  if [[ "$synced_term" -eq 0 ]]; then
+    local tk_dir="$CONFIG_HOME/termkit"
+    local term_bak="$tk_dir/apple-terminal-theme.orig"
+    mkdir -p "$tk_dir"
+    if [[ ! -f "$term_bak" ]]; then
+      local orig_def orig_start
+      orig_def="$(defaults read com.apple.Terminal "Default Window Settings" 2>/dev/null || echo Basic)"
+      orig_start="$(defaults read com.apple.Terminal "Startup Window Settings" 2>/dev/null || echo Basic)"
+      printf '%s|%s\n' "$orig_def" "$orig_start" > "$term_bak"
+    fi
+    defaults write com.apple.Terminal "Default Window Settings" -string "$term_profile" 2>/dev/null || true
+    defaults write com.apple.Terminal "Startup Window Settings" -string "$term_profile" 2>/dev/null || true
+  fi
 
   echo "Applied macOS Native Glass theme (macOS ${mac_ver}):"
   echo "  Ghostty      : background-blur=${blur_val}, opacity=0.75, system light/dark built-in theme"
   echo "                 Config: $GHOSTTY_CFG (fully restart Ghostty Cmd+Q for blur/opacity)"
-  echo "  Terminal.app : Switched to system built-in '${term_profile}' profile (Cmd+Q & reopen Terminal)"
-  echo "  Termius      : Termius does not support macOS window blur/external theme files; pick a dark theme inside Termius Settings."
+  echo "  Terminal.app : Synced modern '${target_id}' 16-color palette + frosted glass ('TermKit-macOS Glass')"
+  echo "                 (Cmd+Q & reopen Terminal.app to see unified colors)"
+  echo "  Termius      : Termius does not support macOS window blur/external theme files; pick 'GitHub Dark' or 'Tokyo Night' inside Termius."
   echo "  Reset        : Run 'termkit theme reset' anytime to restore both Ghostty & Terminal.app."
 }
 
