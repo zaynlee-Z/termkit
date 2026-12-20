@@ -223,7 +223,7 @@ apply_macos_glass() {
       term_profile="Clear Light"
     fi
   else
-    blur_val="20"
+    blur_val="30"
     term_profile="Pro"
   fi
 
@@ -242,7 +242,7 @@ ${MARKER_START}
 theme = light:GitHub Light Default,dark:GitHub Dark Dimmed
 window-theme = system
 macos-titlebar-style = transparent
-background-opacity = 0.85
+background-opacity = 0.75
 background-blur = ${blur_val}
 ${MARKER_END}
 EOF
@@ -261,7 +261,7 @@ EOF
   defaults write com.apple.Terminal "Startup Window Settings" -string "$term_profile" 2>/dev/null || true
 
   echo "Applied macOS Native Glass theme (macOS ${mac_ver}):"
-  echo "  Ghostty      : background-blur=${blur_val}, opacity=0.85, system light/dark built-in theme"
+  echo "  Ghostty      : background-blur=${blur_val}, opacity=0.75, system light/dark built-in theme"
   echo "                 Config: $GHOSTTY_CFG (fully restart Ghostty Cmd+Q for blur/opacity)"
   echo "  Terminal.app : Switched to system built-in '${term_profile}' profile (Cmd+Q & reopen Terminal)"
   echo "  Termius      : Termius does not support macOS window blur/external theme files; pick a dark theme inside Termius Settings."
