@@ -142,7 +142,7 @@ function Disable-ConflictingPrompts([string]$Path) {
             continue
         }
 
-        if ($line -match '(oh-my-posh\s+init|Set-PoshPrompt|starship(\.exe)?\s+init\s+powershell)') {
+        if ($line -match '(oh-my-posh\s+init|Set-PoshPrompt|starship(\.exe)?[''"]?\s+init\s+powershell|\$starship\w*\s+init\s+powershell)') {
             # Skip multi-line continuations or inline brace blocks to avoid syntax errors
             if ($line -match '(`|\|)\s*$' -or ($line -match '\{' -and $line -notmatch '\}') -or ($line -match '\}' -and $line -notmatch '\{')) {
                 Write-Warning "Skipped complex prompt line $($i + 1) in ${Path}: $line"
