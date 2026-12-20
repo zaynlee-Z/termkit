@@ -15,6 +15,7 @@ fi
 
 MARKER_START="# >>> termkit-theme >>>"
 MARKER_END="# <<< termkit-theme <<<"
+GLASS_FLAG="$CONFIG_HOME/termkit/theme-glass.flag"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 
 resolve_ghostty_paths() {
@@ -59,13 +60,15 @@ list_themes() {
     hex_swatch "$c6"
     printf '\n'
   done < "$THEMES_FILE"
+  idx=$((idx + 1))
   if [[ "$(uname -s 2>/dev/null)" == "Darwin" ]]; then
-    idx=$((idx + 1))
-    printf '  %2d. %-18s %-18s [macOS Native Liquid Glass / Blur: Ghostty + Terminal.app]\n' "$idx" "macos-glass" "macOS Glass (Sys)"
+    printf '  %2d. %-18s %-18s [macOS Native Liquid Glass / Blur: Ghostty + Terminal.app]\n' "$idx" "glass" "Frosted Glass"
+  else
+    printf '  %2d. %-18s %-18s [Ghostty Frosted Glass: opacity=0.75 + blur=20]\n' "$idx" "glass" "Frosted Glass"
   fi
   echo ""
   echo "Usage:"
-  echo "  termkit theme <id|1-10>    Apply theme (e.g. termkit theme 1 or macos-glass on macOS)"
+  echo "  termkit theme <id|1-10>    Apply theme (e.g. termkit theme 10 then 1 for Tokyo Night glass!)"
   echo "  termkit theme install-all  Install all 9 color themes into Ghostty themes folder"
   echo "  termkit theme reset        Restore previous Ghostty & Terminal.app theme config"
 }
@@ -234,6 +237,50 @@ function run(argv) {
 JXA
 }
 
+resolve_glass_blur() {
+  if [[ "$(uname -s 2>/dev/null)" == "Darwin" ]]; then
+    local mac_ver mac_major
+    mac_ver="$(sw_vers -productVersion 2>/dev/null || echo 15.0)"
+    mac_major="${mac_ver%%.*}"
+    if [[ "$mac_major" =~ ^[0-9]+$ && "$mac_major" -ge 26 ]]; then
+      printf '%s' "macos-glass-regular"
+    else
+      printf '%s' "30"
+    fi
+  else
+    printf '%s' "20"
+  fi
+}
+
+write_ghostty_block() {
+  local theme_line="$1"
+  local use_glass="$2"
+  mkdir -p "$GHOSTTY_DIR"
+  if [[ -f "$GHOSTTY_CFG" ]]; then
+    cp -f "$GHOSTTY_CFG" "${GHOSTTY_CFG}.bak-${STAMP}"
+    ls -1t "${GHOSTTY_CFG}.bak-20"* 2>/dev/null | sed -n '3,999p' | while IFS= read -r _old; do [ -n "$_old" ] && rm -f "$_old"; done
+    strip_theme_block "$GHOSTTY_CFG"
+    disable_existing_ghostty_theme "$GHOSTTY_CFG"
+  fi
+  if [[ "$use_glass" -eq 1 ]]; then
+    local blur_val
+    blur_val="$(resolve_glass_blur)"
+    {
+      printf '\n%s\n' "$MARKER_START"
+      printf 'theme = %s\n' "$theme_line"
+      if [[ "$(uname -s 2>/dev/null)" == "Darwin" ]]; then
+        printf 'window-theme = system\n'
+        printf 'macos-titlebar-style = transparent\n'
+      fi
+      printf 'background-opacity = 0.75\n'
+      printf 'background-blur = %s\n' "$blur_val"
+      printf '%s\n' "$MARKER_END"
+    } >> "$GHOSTTY_CFG"
+  else
+    printf '\n%s\ntheme = %s\n%s\n' "$MARKER_START" "$theme_line" "$MARKER_END" >> "$GHOSTTY_CFG"
+  fi
+}
+
 apply_ghostty_theme() {
   local req
   req="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
@@ -267,23 +314,24 @@ apply_ghostty_theme() {
     exit 1
   fi
 
-  mkdir -p "$GHOSTTY_DIR"
-  if [[ -f "$GHOSTTY_CFG" ]]; then
-    cp -f "$GHOSTTY_CFG" "${GHOSTTY_CFG}.bak-${STAMP}"
-    ls -1t "${GHOSTTY_CFG}.bak-20"* 2>/dev/null | sed -n '3,999p' | while IFS= read -r _old; do [ -n "$_old" ] && rm -f "$_old"; done
-    strip_theme_block "$GHOSTTY_CFG"
-    disable_existing_ghostty_theme "$GHOSTTY_CFG"
+  local use_glass=0 alpha="1.0" blur="0.0" glass_note=""
+  if [[ -f "$GLASS_FLAG" ]]; then
+    use_glass=1
+    alpha="0.78"
+    blur="0.65"
+    glass_note=" + Frosted Glass"
   fi
-  printf '\n%s\ntheme = TermKit-%s\n%s\n' "$MARKER_START" "$matched_name" "$MARKER_END" >> "$GHOSTTY_CFG"
 
-  echo "Applied theme: $matched_name (TermKit-$matched_name)"
+  write_ghostty_block "TermKit-${matched_name}" "$use_glass"
+
+  echo "Applied theme: ${matched_name}${glass_note} (TermKit-${matched_name})"
   echo "  Ghostty      : $GHOSTTY_CFG (Cmd+Shift+, or Cmd+Q to reload)"
   if [[ "$(uname -s 2>/dev/null)" == "Darwin" ]]; then
-    apply_apple_terminal_palette "TermKit-${matched_name}" "1.0" "0.0" \
+    apply_apple_terminal_palette "TermKit-${matched_name}" "$alpha" "$blur" \
       "$m_bg" "$m_fg" "$m_cur" "$m_sel" \
       "$m_c0" "$m_c1" "$m_c2" "$m_c3" "$m_c4" "$m_c5" "$m_c6" "$m_c7" \
       "$m_c8" "$m_c9" "$m_c10" "$m_c11" "$m_c12" "$m_c13" "$m_c14" "$m_c15"
-    echo "  Terminal.app : Synced exact 16-color palette as 'TermKit-${matched_name}' (Cmd+Q & reopen Terminal)"
+    echo "  Terminal.app : Synced exact 16-color palette${glass_note} as 'TermKit-${matched_name}' (Cmd+Q & reopen Terminal)"
   fi
 }
 
@@ -303,48 +351,38 @@ install_all_ghostty() {
 }
 
 apply_macos_glass() {
-  if [[ "$(uname -s 2>/dev/null)" != "Darwin" ]]; then
-    echo "macos-glass uses Apple native Liquid Glass / macOS blur and is only supported on macOS." >&2
-    exit 1
-  fi
   resolve_ghostty_paths
+  mkdir -p "$(dirname -- "$GLASS_FLAG")"
+  printf '1\n' > "$GLASS_FLAG"
 
-  local mac_ver mac_major blur_val term_profile appearance
+  local blur_val
+  blur_val="$(resolve_glass_blur)"
+
+  if [[ "$(uname -s 2>/dev/null)" != "Darwin" ]]; then
+    write_ghostty_block "GitHub Dark Dimmed" 1
+    echo "Applied Ghostty Frosted Glass (Linux: background-blur=${blur_val}, opacity=0.75)"
+    echo "  Config : $GHOSTTY_CFG (restart Ghostty to take effect)"
+    echo "  Tip    : Stack any palette on top via 'termkit theme <1-9|id>' (e.g. 'termkit theme 1'); 'termkit theme reset' disables glass."
+    return 0
+  fi
+
+  local mac_ver mac_major term_profile appearance
   mac_ver="$(sw_vers -productVersion 2>/dev/null || echo 15.0)"
   mac_major="${mac_ver%%.*}"
   appearance="$(defaults read -g AppleInterfaceStyle 2>/dev/null || echo Light)"
 
   if [[ "$mac_major" =~ ^[0-9]+$ && "$mac_major" -ge 26 ]]; then
-    blur_val="macos-glass-regular"
     if [[ "$appearance" == "Dark" ]]; then
       term_profile="Clear Dark"
     else
       term_profile="Clear Light"
     fi
   else
-    blur_val="30"
     term_profile="Pro"
   fi
 
   # 1. Ghostty: native system appearance + built-in themes + macOS Liquid Glass / blur
-  mkdir -p "$GHOSTTY_DIR"
-  if [[ -f "$GHOSTTY_CFG" ]]; then
-    cp -f "$GHOSTTY_CFG" "${GHOSTTY_CFG}.bak-${STAMP}"
-    ls -1t "${GHOSTTY_CFG}.bak-20"* 2>/dev/null | sed -n '3,999p' | while IFS= read -r _old; do [ -n "$_old" ] && rm -f "$_old"; done
-    strip_theme_block "$GHOSTTY_CFG"
-    disable_existing_ghostty_theme "$GHOSTTY_CFG"
-  fi
-  cat >> "$GHOSTTY_CFG" <<EOF
-
-${MARKER_START}
-# macOS Native Glass (system-adaptive built-in themes, zero custom palette)
-theme = light:GitHub Light Default,dark:GitHub Dark Dimmed
-window-theme = system
-macos-titlebar-style = transparent
-background-opacity = 0.75
-background-blur = ${blur_val}
-${MARKER_END}
-EOF
+  write_ghostty_block "light:GitHub Light Default,dark:GitHub Dark Dimmed" 1
 
   # 2. Apple Terminal.app: apply matching modern 16-color palette + frosted glass blur (fixes legacy 1990s VGA colors!)
   local target_id="github-dark"
@@ -381,14 +419,15 @@ EOF
 
   echo "Applied macOS Native Glass theme (macOS ${mac_ver}):"
   echo "  Ghostty      : background-blur=${blur_val}, opacity=0.75, system light/dark built-in theme"
-  echo "                 Config: $GHOSTTY_CFG (fully restart Ghostty Cmd+Q for blur/opacity)"
+  echo "                 Config: $GHOSTTY_CFG (Cmd+Q restart Ghostty for blur/opacity)"
   echo "  Terminal.app : Synced modern '${target_id}' 16-color palette + frosted glass ('TermKit-macOS Glass')"
   echo "                 (Cmd+Q & reopen Terminal.app to see unified colors)"
-  echo "  Termius      : Termius does not support macOS window blur/external theme files; pick 'GitHub Dark' or 'Tokyo Night' inside Termius."
+  echo "  Tip          : Stack any palette on top via 'termkit theme <1-9|id>' (e.g. 'termkit theme 1' for Tokyo Night glass!)"
   echo "  Reset        : Run 'termkit theme reset' anytime to restore both Ghostty & Terminal.app."
 }
 
 reset_ghostty_theme() {
+  rm -f "$GLASS_FLAG"
   resolve_ghostty_paths
   if [[ -f "$GHOSTTY_CFG" ]]; then
     cp -f "$GHOSTTY_CFG" "${GHOSTTY_CFG}.bak-${STAMP}"
