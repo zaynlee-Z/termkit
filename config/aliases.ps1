@@ -257,7 +257,7 @@ TermKit v2.0 - 轻量跨平台终端提效工具箱（系统原语 ls/cat/cd/rm/
   termkit theme install-all         写入全部 9 套主题到 WT 下拉列表自由切换
   termkit theme reset               一键还原回应用主题前的 WT 配置
   内置主题: tokyo-night | termius-dark | aura | one-dark | one-light
-            github-dark | github-light | catppuccin-mocha | kanagawa
+            github-dark | github-light | catppuccin-mocha | kanagawa | glass(毛玻璃)
 
 字体管理（按需手动，无字体时 auto 自动降级为纯 ASCII）:
   termkit font list                 查看本机字体及 WT 字体配置状态
@@ -331,7 +331,7 @@ Terminal Themes (Windows Terminal, opt-in, live reload):
   termkit theme install-all         Install all 9 schemes into WT appearance picker
   termkit theme reset               Restore previous WT settings.json
   Themes: tokyo-night | termius-dark | aura | one-dark | one-light
-          github-dark | github-light | catppuccin-mocha | kanagawa
+          github-dark | github-light | catppuccin-mocha | kanagawa | glass(Acrylic)
 
 Nerd Font Manager (opt-in; auto falls back to ASCII when no Nerd Font found):
   termkit font list                 Check detected Nerd Font & WT font status

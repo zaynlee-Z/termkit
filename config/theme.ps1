@@ -94,11 +94,13 @@ if ($req -in @("", "list", "-l", "--list", "-h", "--help", "help")) {
         $idx++
         Write-Host ("  {0,2}. {1,-18} {2,-18} bg:{3} fg:{4}" -f $idx, $t.id, $t.scheme.name, $t.scheme.background, $t.scheme.foreground)
     }
+    $idx++
+    Write-Host ("  {0,2}. {1,-18} {2,-18} [Windows Acrylic Frosted Glass: opacity=78 + blur]" -f $idx, "glass", "Frosted Glass")
     Write-Host ""
     Write-Host "Usage:"
-    Write-Host "  termkit theme <id|1-9>     Apply theme to Windows Terminal (e.g. termkit theme 2 or tokyo-night)"
+    Write-Host "  termkit theme <id|1-10>    Apply theme to Windows Terminal (e.g. termkit theme 10 or glass)"
     Write-Host "  termkit theme install-all  Add all 9 themes to Windows Terminal settings"
-    Write-Host "  termkit theme reset        Reset default colorScheme in Windows Terminal"
+    Write-Host "  termkit theme reset        Reset default colorScheme & glass settings in WT"
     return
 }
 
@@ -117,11 +119,48 @@ if ($oldBaks.Count -gt 2) { $oldBaks | Select-Object -Skip 2 | Remove-Item -Forc
 $json = Get-Content -LiteralPath $wtSettings -Raw | ConvertFrom-Json
 
 if ($req -in @("reset", "restore", "unset")) {
-    if ($json.profiles -and $json.profiles.defaults -and ($json.profiles.defaults.PSObject.Properties.Name -contains "colorScheme")) {
-        $json.profiles.defaults.PSObject.Properties.Remove("colorScheme")
+    if ($json.profiles -and $json.profiles.defaults) {
+        foreach ($propName in @("colorScheme", "useAcrylic", "opacity")) {
+            if ($json.profiles.defaults.PSObject.Properties.Name -contains $propName) {
+                $json.profiles.defaults.PSObject.Properties.Remove($propName)
+            }
+        }
+    }
+    if ($json.PSObject.Properties.Name -contains "useAcrylicInTabRow") {
+        $json.PSObject.Properties.Remove("useAcrylicInTabRow")
     }
     [IO.File]::WriteAllText($wtSettings, ($json | ConvertTo-Json -Depth 12), [Text.UTF8Encoding]::new($false))
-    Write-Host "Reset Windows Terminal default colorScheme: $wtSettings (backup stamped $stamp)"
+    Write-Host "Reset Windows Terminal colorScheme & Acrylic glass: $wtSettings (backup stamped $stamp)"
+    return
+}
+
+if ($req -in @("glass", "macos-glass", "win-glass", "acrylic", "mac26", "tahoe", "10")) {
+    $glassScheme = $themes | Where-Object { $_.id -eq "github-dark" } | Select-Object -First 1
+    if ($glassScheme) {
+        $existingSchemes = @()
+        if ($json.schemes) {
+            $existingSchemes = @($json.schemes | Where-Object { $_.name -ne $glassScheme.scheme.name })
+        }
+        $existingSchemes += $glassScheme.scheme
+        $json | Add-Member -NotePropertyName schemes -NotePropertyValue $existingSchemes -Force
+    }
+    if (-not $json.profiles) {
+        $json | Add-Member -NotePropertyName profiles -NotePropertyValue ([PSCustomObject]@{}) -Force
+    }
+    if (-not $json.profiles.defaults) {
+        $json.profiles | Add-Member -NotePropertyName defaults -NotePropertyValue ([PSCustomObject]@{}) -Force
+    }
+    if ($glassScheme) {
+        $json.profiles.defaults | Add-Member -NotePropertyName colorScheme -NotePropertyValue $glassScheme.scheme.name -Force
+    }
+    $json.profiles.defaults | Add-Member -NotePropertyName useAcrylic -NotePropertyValue $true -Force
+    $json.profiles.defaults | Add-Member -NotePropertyName opacity -NotePropertyValue 78 -Force
+    $json | Add-Member -NotePropertyName useAcrylicInTabRow -NotePropertyValue $true -Force
+
+    [IO.File]::WriteAllText($wtSettings, ($json | ConvertTo-Json -Depth 12), [Text.UTF8Encoding]::new($false))
+    Write-Host "Applied Windows Terminal Frosted Glass (GitHub Dark + Acrylic opacity=78 + titlebar blur)"
+    Write-Host "  Config : $wtSettings (reloads live!)"
+    Write-Host "  Reset  : termkit theme reset"
     return
 }
 
