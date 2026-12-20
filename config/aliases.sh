@@ -249,7 +249,7 @@ TermKit v2.0 — 轻量跨平台终端提效工具箱（系统原语 ls/cat/cd/r
   termkit --help [-cn]              查看速查表（加 -cn 显示中文说明）
   termkit status                    查看当前终端、模式、生效配置及工具状态
   termkit mode <auto|plain|nf2|nf3> 切换当前终端窗口图标模式
-  termkit theme [list|<主题>|reset] 切换 Ghostty 配色主题（不改默认安装）
+  termkit theme [list|<主题>|install-all|reset] 切换/导入/还原 Ghostty 配色主题
   termkit update [--full]           手动拉取最新配置（默认仅更配置，加 --full 同步工具）
   termkit refresh                   清理缓存的 Shell 初始化脚本（下次开壳自动重建）
   termkit --version                 查看版本
@@ -280,6 +280,14 @@ TermKit v2.0 — 轻量跨平台终端提效工具箱（系统原语 ls/cat/cd/r
     glog [-N]          紧凑提交图（默认 20 条，如 glog -5）
     lg                 交互式 Git TUI                (lazygit)
 
+终端配色主题（Ghostty，按需手动，不改默认安装）:
+  termkit theme list                列出全部内置主题
+  termkit theme <主题ID>            一键应用主题（如 termkit theme tokyo-night）
+  termkit theme install-all         写入全部 9 套主题文件供自由切换
+  termkit theme reset               一键还原回应用主题前的配置
+  内置主题: tokyo-night | termius-dark | aura | one-dark | one-light
+            github-dark | github-light | catppuccin-mocha | kanagawa
+
 卸载与一键还原:
   curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install.sh | bash -s -- --uninstall
 EOF
@@ -303,7 +311,7 @@ Usage:
   termkit --help [-cn]              Show this quick reference (add -cn for Chinese)
   termkit status                    Show terminal mode, active config & tool status
   termkit mode <auto|plain|nf2|nf3> Switch icon mode for current terminal window
-  termkit theme [list|<id>|reset]   Apply curated Ghostty color theme (opt-in)
+  termkit theme [list|<id>|install-all|reset]   Apply/install/reset Ghostty theme
   termkit update [--full]           Manually pull latest TermKit configs (--full checks tools)
   termkit refresh                   Clear cached shell init scripts
   termkit --version                 Show TermKit version
@@ -333,6 +341,14 @@ Shortcuts:
     gd / gds           git diff / --staged (auto-highlighted by delta)
     glog [-N]          Compact graph log (default 20, e.g. glog -5)
     lg                 Interactive Git TUI (lazygit)
+
+Terminal Themes (Ghostty, opt-in):
+  termkit theme list                List all built-in themes
+  termkit theme <id>                Apply theme now (e.g. termkit theme tokyo-night)
+  termkit theme install-all         Install all 9 theme files for switching
+  termkit theme reset               Restore previous Ghostty config
+  Themes: tokyo-night | termius-dark | aura | one-dark | one-light
+          github-dark | github-light | catppuccin-mocha | kanagawa
 
 Uninstall / Restore:
   curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install.sh | bash -s -- --uninstall
