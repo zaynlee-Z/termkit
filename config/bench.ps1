@@ -71,9 +71,25 @@ else {
     Write-Host "  bundle.ps1              : MISSING (run 'termkit refresh')"
 }
 
+$stExe = $null
 $stCmd = Get-Command starship.exe -ErrorAction SilentlyContinue
-if ($stCmd) {
-    $pr = Measure-Proc $stCmd.Source @("prompt", "--status=0", "--cmd-duration=0") $Runs
+if ($stCmd -and $stCmd.Source) {
+    $stExe = $stCmd.Source
+}
+else {
+    foreach ($cand in @(
+            $(if ($env:SCOOP) { [IO.Path]::Combine($env:SCOOP, "shims\starship.exe") }),
+            $(if ($env:SCOOP) { [IO.Path]::Combine($env:SCOOP, "apps\starship\current\starship.exe") }),
+            $(if ($env:USERPROFILE) { [IO.Path]::Combine($env:USERPROFILE, "scoop\shims\starship.exe") }),
+            $(if ($env:USERPROFILE) { [IO.Path]::Combine($env:USERPROFILE, "scoop\apps\starship\current\starship.exe") }),
+            $(if ($env:SCOOP_GLOBAL) { [IO.Path]::Combine($env:SCOOP_GLOBAL, "shims\starship.exe") }),
+            $(if ($env:ProgramFiles) { [IO.Path]::Combine($env:ProgramFiles, "starship\bin\starship.exe") })
+        )) {
+        if ($cand -and [IO.File]::Exists($cand)) { $stExe = $cand; break }
+    }
+}
+if ($stExe) {
+    $pr = Measure-Proc $stExe @("prompt", "--status=0", "--cmd-duration=0") $Runs
     Write-Host ("  starship prompt         : avg {0,6:N0} ms  (min {1:N0} / max {2:N0})" -f $pr.Avg, $pr.Min, $pr.Max)
 }
 else {
