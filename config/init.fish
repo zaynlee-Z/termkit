@@ -199,3 +199,15 @@ if type -q starship
     set -l _tk_st_bin (command -v starship)
     _termkit_source_cached "starship" "$_tk_st_bin" "$_tk_st_bin" init fish --print-full-init; or true
 end
+
+# 9. Suppress empty-line Tab dumping all 1000+ PATH commands (keeps normal cd/cmd Tab completion intact)
+function _termkit_fish_tab
+    if test -z (string trim -- (commandline))
+        return
+    end
+    commandline -f complete
+end
+bind \t _termkit_fish_tab
+if bind -M insert >/dev/null 2>&1
+    bind -M insert \t _termkit_fish_tab
+end
