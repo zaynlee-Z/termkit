@@ -250,7 +250,7 @@ Remove-Variable _tkStExtra -ErrorAction SilentlyContinue
 
 if ($_tkZoxBin -or $_tkStarshipBin) {
     $_tkBundleFile = [IO.Path]::Combine($_tkCacheDir, "bundle.ps1")
-    $_tkSig = "# termkit-bundle-v2|$_tkZoxBin|$(_TermKit-FileStamp $_tkZoxBin)|$_tkStarshipBin|$(_TermKit-FileStamp $_tkStarshipBin)"
+    $_tkSig = "# termkit-bundle-v3|$_tkZoxBin|$(_TermKit-FileStamp $_tkZoxBin)|$_tkStarshipBin|$(_TermKit-FileStamp $_tkStarshipBin)"
     $_tkCurSig = _TermKit-ReadFirstLine $_tkBundleFile
 
     if ($_tkCurSig -ne $_tkSig) {
@@ -265,7 +265,11 @@ if ($_tkZoxBin -or $_tkStarshipBin) {
             }
             if ($_tkStarshipBin) {
                 $sb = (& $_tkStarshipBin init powershell --print-full-init | Out-String)
-                if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($sb)) { $_tkParts.Add($sb) }
+                if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($sb)) {
+                    # Eliminate per-launch starship.exe --continuation subprocess (~120-180ms on Windows)
+                    $sb = [Regex]::Replace($sb, '(?s)Set-PSReadLineOption -ContinuationPrompt \(\s*Invoke-Native\b.*?"--continuation"\s*\)\s*\)', 'Set-PSReadLineOption -ContinuationPrompt ">> "')
+                    $_tkParts.Add($sb)
+                }
             }
             if ($_tkParts.Count -gt 1) {
                 [IO.File]::WriteAllText($_tkTmp, ($_tkParts -join "`r`n"), [Text.UTF8Encoding]::new($true))
