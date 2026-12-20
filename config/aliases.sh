@@ -10,6 +10,7 @@ unset _tk_fn
 
 _termkit_is_plain() {
   [ "${TERMKIT_PLAIN:-0}" = "1" ] \
+    || [ "${TERMKIT_AUTO_PLAIN:-0}" = "1" ] \
     || [ "${TERM_PROGRAM:-}" = "Apple_Terminal" ] \
     || [ "${TERM:-}" = "linux" ] \
     || [ "${STARSHIP_CONFIG:-}" = "${XDG_CONFIG_HOME:-$HOME/.config}/starship.plain.toml" ]
@@ -248,7 +249,8 @@ TermKit v2.0 — 轻量跨平台终端提效工具箱（系统原语 ls/cat/cd/r
 用法:
   termkit --help [-cn]              查看速查表（加 -cn 显示中文说明）
   termkit status                    查看当前终端、模式、生效配置及工具状态
-  termkit mode <auto|plain|nf2|nf3> 切换当前终端窗口图标模式
+  termkit mode <auto|plain|nf2|nf3> 切换当前终端窗口图标模式（auto 无字体自动切 ASCII）
+  termkit font [list|nf3|nf2|reset] 按需安装 Nerd Font v3/v2（默认不装，免 root）
   termkit theme [list|<主题>|install-all|reset] 切换/导入/还原 Ghostty 配色主题
   termkit update [--full]           手动拉取最新配置（默认仅更配置，加 --full 同步工具）
   termkit refresh                   清理缓存的 Shell 初始化脚本（下次开壳自动重建）
@@ -288,6 +290,12 @@ TermKit v2.0 — 轻量跨平台终端提效工具箱（系统原语 ls/cat/cd/r
   内置主题: tokyo-night | termius-dark | aura | one-dark | one-light
             github-dark | github-light | catppuccin-mocha | kanagawa
 
+字体管理（按需手动，无字体时 auto 自动降级为纯 ASCII）:
+  termkit font list                 查看本机字体检测状态与可选版本
+  termkit font nf3                  安装 JetBrainsMono Nerd Font v3（推荐，~9.5 MB）
+  termkit font nf2                  安装 JetBrainsMono Nerd Font v2（经典 BMP，~9.3 MB）
+  termkit font reset                卸载 TermKit 管理的字体并还原配置
+
 卸载与一键还原:
   curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install.sh | bash -s -- --uninstall
 EOF
@@ -310,7 +318,8 @@ TermKit v2.0 — Cross-platform terminal toolkit (ls/cat/cd/rm/grep/find are unt
 Usage:
   termkit --help [-cn]              Show this quick reference (add -cn for Chinese)
   termkit status                    Show terminal mode, active config & tool status
-  termkit mode <auto|plain|nf2|nf3> Switch icon mode for current terminal window
+  termkit mode <auto|plain|nf2|nf3> Switch icon mode (auto falls back to ASCII if no NF)
+  termkit font [list|nf3|nf2|reset] Opt-in Nerd Font v3/v2 installer (user-local)
   termkit theme [list|<id>|install-all|reset]   Apply/install/reset Ghostty theme
   termkit update [--full]           Manually pull latest TermKit configs (--full checks tools)
   termkit refresh                   Clear cached shell init scripts
@@ -350,6 +359,12 @@ Terminal Themes (Ghostty, opt-in):
   Themes: tokyo-night | termius-dark | aura | one-dark | one-light
           github-dark | github-light | catppuccin-mocha | kanagawa
 
+Nerd Font Manager (opt-in; auto falls back to ASCII when no Nerd Font found):
+  termkit font list                 Check detected Nerd Font status & options
+  termkit font nf3                  Install JetBrainsMono Nerd Font v3 (~9.5 MB)
+  termkit font nf2                  Install JetBrainsMono Nerd Font v2 (~9.3 MB)
+  termkit font reset                Remove TermKit-managed fonts & restore config
+
 Uninstall / Restore:
   curl -fsSL https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install.sh | bash -s -- --uninstall
 EOF
@@ -360,7 +375,9 @@ EOF
     status)
       local active_cfg="${STARSHIP_CONFIG:-$cfg_home/starship.toml}"
       local mode="nf3 (native)"
-      if _termkit_is_plain; then
+      if [ "${TERMKIT_AUTO_PLAIN:-0}" = "1" ]; then
+        mode="plain-ascii (auto: no Nerd Font; run 'termkit font nf3')"
+      elif _termkit_is_plain; then
         mode="plain-ascii"
       elif [ "${EZA_CONFIG_DIR:-}" = "$cfg_home/termkit/eza" ]; then
         mode="nf2 (universal)"
@@ -385,34 +402,53 @@ EOF
       case "${2:-}" in
         "")
           echo "Usage: termkit mode <auto|plain|nf2|nf3>"
-          echo "  auto   Default auto-routing (Ghostty/WezTerm->nf3, Apple_Terminal/linux->plain, others->nf2)"
+          echo "  auto   Auto-route by terminal & installed Nerd Font (falls back to ASCII if none)"
           echo "  plain  Pure ASCII (no icons) for current window"
           echo "  nf2    Universal Nerd Font v2/v3 BMP icons for current window"
           echo "  nf3    Native eza Nerd Font v3 icons for current window"
           ;;
         auto)
-          unset TERMKIT_PLAIN STARSHIP_CONFIG EZA_CONFIG_DIR
+          unset TERMKIT_PLAIN TERMKIT_AUTO_PLAIN STARSHIP_CONFIG EZA_CONFIG_DIR
           if [ "${TERM_PROGRAM:-}" = "Apple_Terminal" ] || [ "${TERM:-}" = "linux" ]; then
             unset EZA_ICONS_AUTO
             [ -f "$cfg_home/starship.plain.toml" ] && export STARSHIP_CONFIG="$cfg_home/starship.plain.toml"
             echo "TermKit mode -> auto (plain-ascii for ${TERM_PROGRAM:-$TERM})"
           elif [ "${TERM_PROGRAM:-}" = "ghostty" ] || [ "${TERM_PROGRAM:-}" = "WezTerm" ]; then
             echo "TermKit mode -> auto (nf3 native for $TERM_PROGRAM)"
-          else
+          elif [ "${TERM_PROGRAM:-}" = "Termius" ] || [ -n "${SSH_CONNECTION:-}${SSH_TTY:-}" ]; then
             if [ ! -f "$cfg_home/eza/theme.yml" ] && [ -f "$cfg_home/termkit/eza/theme.yml" ]; then
               export EZA_CONFIG_DIR="$cfg_home/termkit/eza"
             fi
-            echo "TermKit mode -> auto (nf2 universal)"
+            echo "TermKit mode -> auto (nf2 universal for ${TERM_PROGRAM:-SSH})"
+          else
+            local detected="nf2" saved=""
+            if [ -r "$cfg_home/termkit/font.sh" ]; then
+              detected="$(bash "$cfg_home/termkit/font.sh" detect 2>/dev/null || echo nf2)"
+            fi
+            [ -r "$cfg_home/termkit/font.state" ] && IFS= read -r saved < "$cfg_home/termkit/font.state"
+            if [ "$detected" = "none" ]; then
+              export TERMKIT_AUTO_PLAIN=1
+              unset EZA_ICONS_AUTO
+              [ -f "$cfg_home/starship.plain.toml" ] && export STARSHIP_CONFIG="$cfg_home/starship.plain.toml"
+              echo "TermKit mode -> auto (plain-ascii: no Nerd Font detected; run 'termkit font nf3' or 'termkit font nf2')"
+            elif [ "$detected" = "nf3" ] && [ "$saved" = "nf3" ]; then
+              echo "TermKit mode -> auto (nf3 native)"
+            else
+              if [ ! -f "$cfg_home/eza/theme.yml" ] && [ -f "$cfg_home/termkit/eza/theme.yml" ]; then
+                export EZA_CONFIG_DIR="$cfg_home/termkit/eza"
+              fi
+              echo "TermKit mode -> auto (nf2 universal)"
+            fi
           fi
           ;;
         plain|ascii)
           export TERMKIT_PLAIN=1
-          unset EZA_ICONS_AUTO
+          unset TERMKIT_AUTO_PLAIN EZA_ICONS_AUTO
           [ -f "$cfg_home/starship.plain.toml" ] && export STARSHIP_CONFIG="$cfg_home/starship.plain.toml"
           echo "TermKit mode -> plain-ascii (current window)"
           ;;
         nf2|v2)
-          unset TERMKIT_PLAIN
+          unset TERMKIT_PLAIN TERMKIT_AUTO_PLAIN
           export STARSHIP_CONFIG="$cfg_home/starship.toml"
           [ -f "$cfg_home/termkit/eza/theme.yml" ] && export EZA_CONFIG_DIR="$cfg_home/termkit/eza"
           echo "TermKit mode -> nf2 universal (current window)"
@@ -422,7 +458,7 @@ EOF
           fi
           ;;
         nf3|v3)
-          unset TERMKIT_PLAIN EZA_CONFIG_DIR
+          unset TERMKIT_PLAIN TERMKIT_AUTO_PLAIN EZA_CONFIG_DIR
           export STARSHIP_CONFIG="$cfg_home/starship.toml"
           echo "TermKit mode -> nf3 native (current window)"
           printf '  Sample(v3): \363\261\206\203 bash  \363\260\211\214 contacts  \363\260\241\257 file\n'
@@ -435,6 +471,19 @@ EOF
           return 1
           ;;
       esac
+      ;;
+    font)
+      if [ -r "$cfg_home/termkit/font.sh" ]; then
+        bash "$cfg_home/termkit/font.sh" "${2:-list}" || return 1
+        case "${2:-}" in
+          nf3|v3|3|jetbrains-nf3) termkit mode nf3 ;;
+          nf2|v2|2|jetbrains-nf2) termkit mode nf2 ;;
+          reset|restore|uninstall|remove) termkit mode auto ;;
+        esac
+      else
+        echo "termkit font: font.sh not found. Run 'termkit update'." >&2
+        return 1
+      fi
       ;;
     theme)
       if [ -r "$cfg_home/termkit/theme.sh" ]; then

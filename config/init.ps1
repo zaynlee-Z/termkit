@@ -4,17 +4,95 @@
 
 if ($Host.Name -eq 'Windows PowerShell ISE Host') { return }
 
-$env:STARSHIP_CONFIG = Join-Path $HOME ".config\starship.toml"
-if ($env:TERMKIT_PLAIN -eq "1") {
-    Remove-Item Env:EZA_ICONS_AUTO -ErrorAction SilentlyContinue
+# 0. Auto font & icon routing (plain-ascii fallback when no Nerd Font is detected)
+function _TermKit-DetectFontMode {
+    if ($env:TERMKIT_PLAIN -eq "1") { return "plain" }
+    if ($env:TERM_PROGRAM -in @("ghostty", "WezTerm")) { return "nf3" }
+    if ($env:TERM_PROGRAM -eq "Termius") { return "nf2" }
+
+    $cfgHome = Join-Path $HOME ".config"
+    $stateFile = Join-Path $cfgHome "termkit\font.state"
+    $manifestFile = Join-Path $cfgHome "termkit\font-manifest.txt"
+    $savedMode = ""
+    if ((Test-Path -LiteralPath $stateFile) -and (Test-Path -LiteralPath $manifestFile)) {
+        $tmpSaved = ([IO.File]::ReadAllText($stateFile)).Trim()
+        $firstLine = Get-Content -LiteralPath $manifestFile -TotalCount 1 -ErrorAction SilentlyContinue
+        if ($tmpSaved -in @("nf3", "nf2") -and $firstLine) {
+            $fp = ($firstLine.Split("|"))[0]
+            if ($fp -and (Test-Path -LiteralPath $fp)) { $savedMode = $tmpSaved }
+        }
+    }
+
+    # If inside Windows Terminal, verify WT settings actually configures a Nerd Font face
+    if ($env:WT_SESSION) {
+        $wtCands = @()
+        if ($env:USERPROFILE) { $wtCands += Join-Path $env:USERPROFILE "scoop\persist\windows-terminal\settings\settings.json" }
+        if ($env:SCOOP) { $wtCands += Join-Path $env:SCOOP "persist\windows-terminal\settings\settings.json" }
+        if ($env:SCOOP_GLOBAL) { $wtCands += Join-Path $env:SCOOP_GLOBAL "persist\windows-terminal\settings\settings.json" }
+        if ($env:LOCALAPPDATA) {
+            $wtCands += Join-Path $env:LOCALAPPDATA "Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json"
+            $wtCands += Join-Path $env:LOCALAPPDATA "Packages\Microsoft.WindowsTerminalPreview_8wekyb3d8bbwe\LocalState\settings.json"
+            $wtCands += Join-Path $env:LOCALAPPDATA "Microsoft\Windows Terminal\settings.json"
+        }
+        $wtCfg = $wtCands | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+        if ($wtCfg) {
+            try {
+                $wtText = [IO.File]::ReadAllText($wtCfg)
+                if ($wtText -notmatch '(?i)"face"\s*:\s*"[^"]*(nerd|\bnf\b|\bnfm\b|\bnfp\b|nerdfont|caskaydia)') {
+                    return "auto-plain"
+                }
+            }
+            catch {}
+        }
+    }
+
+    if ($savedMode) { return $savedMode }
+
+    # Fast registry scan for any installed Nerd Font (HKCU + HKLM, ~1ms)
+    $hasNf = $false
+    foreach ($rp in @("HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts", "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts")) {
+        if (-not (Test-Path -LiteralPath $rp)) { continue }
+        try {
+            $item = Get-ItemProperty -LiteralPath $rp -ErrorAction SilentlyContinue
+            if (-not $item) { continue }
+            foreach ($prop in $item.PSObject.Properties) {
+                if ($prop.Name -like "PS*") { continue }
+                if ($prop.Name -match '(?i)(nerd|\bnf\b|\bnfm\b|\bnfp\b|nerdfont|caskaydia)' -or ([string]$prop.Value) -match '(?i)(nerd|\bnf\b|\bnfm\b|\bnfp\b|nerdfont|caskaydia)') {
+                    $hasNf = $true
+                    break
+                }
+            }
+        }
+        catch {}
+        if ($hasNf) { break }
+    }
+
+    if (-not $hasNf) { return "auto-plain" }
+    return "nf2"
 }
-if (-not $env:EZA_CONFIG_DIR) {
-    $userEzaTheme = Join-Path $HOME ".config\eza\theme.yml"
-    $tkEzaDir = Join-Path $HOME ".config\termkit\eza"
-    if (-not (Test-Path -LiteralPath $userEzaTheme) -and (Test-Path -LiteralPath (Join-Path $tkEzaDir "theme.yml"))) {
-        $env:EZA_CONFIG_DIR = $tkEzaDir
+
+$_tkFontMode = _TermKit-DetectFontMode
+$env:STARSHIP_CONFIG = Join-Path $HOME ".config\starship.toml"
+if ($_tkFontMode -in @("plain", "auto-plain")) {
+    if ($_tkFontMode -eq "auto-plain") { $env:TERMKIT_AUTO_PLAIN = "1" } else { Remove-Item Env:TERMKIT_AUTO_PLAIN -ErrorAction SilentlyContinue }
+    Remove-Item Env:EZA_ICONS_AUTO -ErrorAction SilentlyContinue
+    $plainCfg = Join-Path $HOME ".config\starship.plain.toml"
+    if (Test-Path -LiteralPath $plainCfg) { $env:STARSHIP_CONFIG = $plainCfg }
+}
+elseif ($_tkFontMode -eq "nf3") {
+    Remove-Item Env:TERMKIT_AUTO_PLAIN -ErrorAction SilentlyContinue
+}
+else {
+    Remove-Item Env:TERMKIT_AUTO_PLAIN -ErrorAction SilentlyContinue
+    if (-not $env:EZA_CONFIG_DIR) {
+        $userEzaTheme = Join-Path $HOME ".config\eza\theme.yml"
+        $tkEzaDir = Join-Path $HOME ".config\termkit\eza"
+        if (-not (Test-Path -LiteralPath $userEzaTheme) -and (Test-Path -LiteralPath (Join-Path $tkEzaDir "theme.yml"))) {
+            $env:EZA_CONFIG_DIR = $tkEzaDir
+        }
     }
 }
+Remove-Variable _tkFontMode -ErrorAction SilentlyContinue
 if ($PSVersionTable.PSVersion.Major -lt 7) {
     try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 }

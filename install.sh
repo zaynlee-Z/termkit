@@ -41,6 +41,7 @@ NO_BREW=0
 CHECK_MODE=0
 SKIP_TOOLS="${TERMKIT_SKIP:-}"
 THEME_NAME="${TERMKIT_THEME:-}"
+FONT_CHOICE="${TERMKIT_FONT:-}"
 TARGET_SHELL="auto"
 
 STAMP="$(date +%Y%m%d-%H%M%S)"
@@ -72,6 +73,7 @@ Options:
   --plain, --ascii    Force pure-ASCII config (no icons / no Nerd Font) everywhere
   --skip <list>       Skip specific tools (comma-separated, e.g. --skip yazi,lazygit,btm,jq)
   --theme <id>        Optional: apply a curated Ghostty theme (run 'termkit theme list')
+  --font <nf3|nf2>    Optional: install JetBrainsMono Nerd Font v3 or v2 (user-local, ~9.5 MB)
   --no-tools          Skip installing all optional CLI tools
   --no-zsh-plugins    Skip installing zsh-autosuggestions & zsh-syntax-highlighting
   --no-brew           Skip auto-installing Homebrew on macOS when missing
@@ -107,6 +109,7 @@ TermKit — 轻量跨平台终端提效工具箱（Starship + 11 个 CLI 工具 
   --plain, --ascii    全终端强制纯 ASCII 无图标配置
   --skip <列表>       过滤跳过指定工具（逗号分隔，如 --skip yazi,lazygit,btm,jq）
   --theme <主题名>    可选：同时为 Ghostty 应用内置配色主题（默认不修改终端配色）
+  --font <nf3|nf2>    可选：按需安装 JetBrainsMono Nerd Font v3/v2（默认不装，免 root）
   --no-tools          跳过安装全部可选 CLI 工具
   --no-zsh-plugins    跳过安装 Zsh 自动建议与语法高亮插件
   --no-brew           macOS 下不自动安装 Homebrew
@@ -168,6 +171,14 @@ while [[ $# -gt 0 ]]; do
         exit 1
       fi
       THEME_NAME="$2"
+      shift 2
+      ;;
+    --font)
+      if [[ $# -lt 2 ]]; then
+        echo "Error: --font requires nf3 or nf2 (e.g. --font nf3)" >&2
+        exit 1
+      fi
+      FONT_CHOICE="$2"
       shift 2
       ;;
     --no-zsh-plugins)
@@ -626,13 +637,13 @@ if [[ "$PLAIN_MODE" -eq 0 ]]; then
   fi
 fi
 
-for rel in config/init.zsh config/init.bash config/init.fish config/aliases.sh config/aliases.fish config/themes.conf config/theme.sh; do
+for rel in config/init.zsh config/init.bash config/init.fish config/aliases.sh config/aliases.fish config/themes.conf config/theme.sh config/font.sh; do
   src="$(resolve_repo_file "$rel")"
   dest="$TERMKIT_CFG_DIR/$(basename -- "$rel")"
   cp -f "$src" "$dest"
   chmod 644 "$dest"
 done
-chmod 755 "$TERMKIT_CFG_DIR/theme.sh"
+chmod 755 "$TERMKIT_CFG_DIR/theme.sh" "$TERMKIT_CFG_DIR/font.sh"
 
 mkdir -p "$TERMKIT_CFG_DIR/eza"
 src_eza_theme="$(resolve_repo_file "config/eza-theme.yml")"
@@ -1160,6 +1171,11 @@ fi
 # Optional: apply Ghostty theme ONLY when explicitly requested via --theme
 if [[ -n "$THEME_NAME" ]] && [[ -x "$TERMKIT_CFG_DIR/theme.sh" ]]; then
   bash "$TERMKIT_CFG_DIR/theme.sh" "$THEME_NAME" || true
+fi
+
+# Optional: install Nerd Font v3/v2 ONLY when explicitly requested via --font
+if [[ -n "$FONT_CHOICE" ]] && [[ -x "$TERMKIT_CFG_DIR/font.sh" ]]; then
+  bash "$TERMKIT_CFG_DIR/font.sh" "$FONT_CHOICE" || true
 fi
 
 # Clear stale init cache so next shell open generates fresh cached hooks

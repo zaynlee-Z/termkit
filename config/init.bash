@@ -27,18 +27,71 @@ if [ -n "${SSH_CONNECTION:-}${SSH_TTY:-}" ] && [ -n "${TERM:-}" ] && command -v 
   fi
 fi
 
-# 3. Auto pure-ASCII fallback for non-Nerd-Font terminals
+# 3. Auto font & icon routing (plain-ascii fallback when no Nerd Font is detected)
+_tk_font_mode=""
 if [ "${TERMKIT_PLAIN:-0}" = "1" ] || [ "${TERM_PROGRAM:-}" = "Apple_Terminal" ] || [ "${TERM:-}" = "linux" ]; then
+  _tk_font_mode="plain"
+elif [ "${TERM_PROGRAM:-}" = "ghostty" ] || [ "${TERM_PROGRAM:-}" = "WezTerm" ]; then
+  _tk_font_mode="nf3"
+elif [ "${TERM_PROGRAM:-}" = "Termius" ] || [ -n "${SSH_CONNECTION:-}${SSH_TTY:-}" ]; then
+  _tk_font_mode="nf2"
+else
+  _tk_fcache="${XDG_CACHE_HOME:-$HOME/.cache}/termkit/font-detect"
+  _tk_fstate="$_tk_cfg_home/termkit/font.state"
+  _tk_os="$(uname -s 2>/dev/null || echo Linux)"
+  _tk_fdir="$HOME/.local/share/fonts"
+  [ "$_tk_os" = "Darwin" ] && _tk_fdir="$HOME/Library/Fonts"
+  [ -n "${WSL_DISTRO_NAME:-}" ] && _tk_fdir="/mnt/c/Windows/Fonts"
+  if [ "$_tk_os" = "Darwin" ]; then
+    _tk_fsig="${_tk_os}|${WT_SESSION:+1}|$(stat -f '%m' "$_tk_fstate" 2>/dev/null || echo 0)|$(stat -f '%m' "$_tk_fdir" 2>/dev/null || echo 0)"
+  else
+    _tk_fsig="${_tk_os}|${WT_SESSION:+1}|$(stat -c '%Y' "$_tk_fstate" 2>/dev/null || echo 0)|$(stat -c '%Y' "$_tk_fdir" 2>/dev/null || echo 0)"
+  fi
+  _tk_csig=""
+  _tk_cval=""
+  if [ -r "$_tk_fcache" ]; then
+    { IFS= read -r _tk_csig; IFS= read -r _tk_cval; } < "$_tk_fcache"
+  fi
+  if [ "$_tk_csig" != "$_tk_fsig" ] || [ -z "$_tk_cval" ]; then
+    if [ -r "$_tk_cfg_home/termkit/font.sh" ]; then
+      _tk_cval="$(bash "$_tk_cfg_home/termkit/font.sh" detect 2>/dev/null || echo nf2)"
+    else
+      _tk_cval="nf2"
+    fi
+    mkdir -p "${_tk_fcache%/*}"
+    printf '%s\n%s\n' "$_tk_fsig" "$_tk_cval" > "${_tk_fcache}.tmp.$$" 2>/dev/null && mv -f "${_tk_fcache}.tmp.$$" "$_tk_fcache" 2>/dev/null || true
+  fi
+  _tk_saved_font=""
+  [ -r "$_tk_fstate" ] && IFS= read -r _tk_saved_font < "$_tk_fstate"
+  if [ "$_tk_cval" = "none" ]; then
+    _tk_font_mode="auto-plain"
+  elif [ "$_tk_cval" = "nf3" ] && [ "$_tk_saved_font" = "nf3" ]; then
+    _tk_font_mode="nf3"
+  else
+    _tk_font_mode="nf2"
+  fi
+  unset _tk_fcache _tk_fstate _tk_os _tk_fdir _tk_fsig _tk_csig _tk_cval _tk_saved_font
+fi
+
+if [ "$_tk_font_mode" = "plain" ] || [ "$_tk_font_mode" = "auto-plain" ]; then
+  if [ "$_tk_font_mode" = "auto-plain" ]; then
+    export TERMKIT_AUTO_PLAIN=1
+  else
+    unset TERMKIT_AUTO_PLAIN
+  fi
   unset EZA_ICONS_AUTO
   if [ -z "${STARSHIP_CONFIG:-}" ] && [ -f "$_tk_cfg_home/starship.plain.toml" ]; then
     export STARSHIP_CONFIG="$_tk_cfg_home/starship.plain.toml"
   fi
+elif [ "$_tk_font_mode" = "nf3" ]; then
+  unset TERMKIT_AUTO_PLAIN
+else
+  unset TERMKIT_AUTO_PLAIN
+  if [ -z "${EZA_CONFIG_DIR:-}" ] && [ ! -f "$_tk_cfg_home/eza/theme.yml" ] && [ -f "$_tk_cfg_home/termkit/eza/theme.yml" ]; then
+    export EZA_CONFIG_DIR="$_tk_cfg_home/termkit/eza"
+  fi
 fi
-
-# 3b. NF-v2/v3 compatible eza icon theme (skipped on Ghostty/WezTerm which bundle NF-v3 natively, or if user has custom theme)
-if [ -z "${EZA_CONFIG_DIR:-}" ] && [ "${TERM_PROGRAM:-}" != "ghostty" ] && [ "${TERM_PROGRAM:-}" != "WezTerm" ] && [ ! -f "$_tk_cfg_home/eza/theme.yml" ] && [ -f "$_tk_cfg_home/termkit/eza/theme.yml" ]; then
-  export EZA_CONFIG_DIR="$_tk_cfg_home/termkit/eza"
-fi
+unset _tk_font_mode
 
 # 4. Runtime prompt-hook sanitizer (handles both scalar and Bash 5.1+ array PROMPT_COMMAND)
 if declare -p PROMPT_COMMAND 2>/dev/null | grep -q 'declare -a'; then

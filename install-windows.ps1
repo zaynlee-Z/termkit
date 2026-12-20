@@ -9,6 +9,7 @@ param(
     [switch]$Plain,
     [string[]]$Skip,
     [string]$Theme,
+    [string]$Font,
     [switch]$NoTools,
     [switch]$NoPkgMgr,
     [switch]$NoInstall,
@@ -23,6 +24,7 @@ $defaultBranch = if ($env:TERMKIT_BRANCH) { $env:TERMKIT_BRANCH } else { "main" 
 if ($env:TERMKIT_PLAIN -eq "1") { $Plain = $true }
 if ($env:TERMKIT_TIER -in @("Full", "Standard", "Minimal")) { $Tier = $env:TERMKIT_TIER }
 if (-not $Theme -and $env:TERMKIT_THEME) { $Theme = $env:TERMKIT_THEME }
+if (-not $Font -and $env:TERMKIT_FONT) { $Font = $env:TERMKIT_FONT }
 
 $skipSet = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
 $rawSkip = @()
@@ -423,7 +425,7 @@ try {
         Copy-Item -LiteralPath $sourcePlain -Destination $plainPath -Force
     }
 
-    foreach ($rel in @("config/init.ps1", "config/aliases.ps1", "config/themes.conf", "config/theme.ps1")) {
+    foreach ($rel in @("config/init.ps1", "config/aliases.ps1", "config/themes.conf", "config/theme.ps1", "config/font.ps1")) {
         $src = Resolve-RepoFile $rel
         $dest = Join-Path $termkitCfgDir (Split-Path -Leaf $rel)
         Copy-Item -LiteralPath $src -Destination $dest -Force
@@ -443,6 +445,14 @@ try {
         $themeScript = Join-Path $termkitCfgDir "theme.ps1"
         if (Test-Path -LiteralPath $themeScript) {
             try { & $themeScript -Action $Theme } catch { Write-Warning "Theme apply skipped: $($_.Exception.Message)" }
+        }
+    }
+
+    # Optional: install Nerd Font v3/v2 ONLY when explicitly requested via -Font
+    if ($Font) {
+        $fontScript = Join-Path $termkitCfgDir "font.ps1"
+        if (Test-Path -LiteralPath $fontScript) {
+            try { & $fontScript -Action $Font } catch { Write-Warning "Font install skipped: $($_.Exception.Message)" }
         }
     }
 

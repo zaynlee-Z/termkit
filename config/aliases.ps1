@@ -3,7 +3,7 @@
 # Rule: NEVER override PowerShell built-ins (ls, cat, cd, rm, gc, gp, gl, gm, h, r).
 
 function _TermKit-EzaIconFlag {
-    if ($env:TERMKIT_PLAIN -eq "1") { return "--icons=never" }
+    if ($env:TERMKIT_PLAIN -eq "1" -or $env:TERMKIT_AUTO_PLAIN -eq "1") { return "--icons=never" }
     return "--icons=auto"
 }
 
@@ -196,7 +196,8 @@ TermKit v2.0 - 轻量跨平台终端提效工具箱（系统原语 ls/cat/cd/rm/
 用法:
   termkit --help [-cn]              查看速查表（加 -cn 显示中文说明）
   termkit status                    查看当前终端、模式、生效配置及工具状态
-  termkit mode <auto|plain|nf2|nf3> 切换当前终端窗口图标模式
+  termkit mode <auto|plain|nf2|nf3> 切换当前终端窗口图标模式（auto 无字体自动切 ASCII）
+  termkit font [list|nf3|nf2|reset] 按需安装 Nerd Font v3/v2（默认不装，免管理员）
   termkit theme [list|<主题>|install-all|reset] 切换/导入/还原 Windows Terminal 主题
   termkit update [-Full]            手动拉取最新配置（默认仅更配置，加 -Full 同步工具）
   termkit refresh                   清理缓存的 Shell 初始化脚本（下次开壳自动重建）
@@ -236,6 +237,12 @@ TermKit v2.0 - 轻量跨平台终端提效工具箱（系统原语 ls/cat/cd/rm/
   内置主题: tokyo-night | termius-dark | aura | one-dark | one-light
             github-dark | github-light | catppuccin-mocha | kanagawa
 
+字体管理（按需手动，无字体时 auto 自动降级为纯 ASCII）:
+  termkit font list                 查看本机字体及 WT 字体配置状态
+  termkit font nf3                  安装 JetBrainsMono Nerd Font v3 并自动写入 WT（推荐，~9.5 MB）
+  termkit font nf2                  安装 JetBrainsMono Nerd Font v2 并自动写入 WT（经典 BMP，~9.3 MB）
+  termkit font reset                卸载 TermKit 管理的字体并还原 WT 字体配置
+
 卸载与一键还原:
   .\install-windows.ps1 -Uninstall
 '@
@@ -261,7 +268,8 @@ TermKit v2.0 - Cross-platform terminal toolkit (ls/cat/cd/rm/gc/gp/gl are untouc
 Usage:
   termkit --help [-cn]              Show this quick reference (add -cn for Chinese)
   termkit status                    Show active config & tool status
-  termkit mode <auto|plain|nf2|nf3> Switch icon mode for current terminal window
+  termkit mode <auto|plain|nf2|nf3> Switch icon mode (auto falls back to ASCII if no NF)
+  termkit font [list|nf3|nf2|reset] Opt-in Nerd Font v3/v2 installer (user-local)
   termkit theme [list|<id>|install-all|reset]   Apply/install/reset Windows Terminal theme
   termkit update [-Full]            Manually pull latest TermKit configs (-Full checks tools)
   termkit refresh                   Clear cached shell init scripts
@@ -301,6 +309,12 @@ Terminal Themes (Windows Terminal, opt-in, live reload):
   Themes: tokyo-night | termius-dark | aura | one-dark | one-light
           github-dark | github-light | catppuccin-mocha | kanagawa
 
+Nerd Font Manager (opt-in; auto falls back to ASCII when no Nerd Font found):
+  termkit font list                 Check detected Nerd Font & WT font status
+  termkit font nf3                  Install JetBrainsMono Nerd Font v3 & set WT font (~9.5 MB)
+  termkit font nf2                  Install JetBrainsMono Nerd Font v2 & set WT font (~9.3 MB)
+  termkit font reset                Remove TermKit-managed fonts & reset WT font
+
 Uninstall / Restore:
   .\install-windows.ps1 -Uninstall
 '@
@@ -310,7 +324,7 @@ Uninstall / Restore:
         }
         "status" {
             $activeCfg = if ($env:STARSHIP_CONFIG) { $env:STARSHIP_CONFIG } else { Join-Path $cfgHome "starship.toml" }
-            $mode = if ($env:TERMKIT_PLAIN -eq "1") { "plain-ascii" } elseif ($env:EZA_CONFIG_DIR -eq $tkEzaDir) { "nf2 (universal)" } else { "nf3 (native)" }
+            $mode = if ($env:TERMKIT_AUTO_PLAIN -eq "1") { "plain-ascii (auto: no Nerd Font; run 'termkit font nf3')" } elseif ($env:TERMKIT_PLAIN -eq "1") { "plain-ascii" } elseif ($env:EZA_CONFIG_DIR -eq $tkEzaDir) { "nf2 (universal)" } else { "nf3 (native)" }
             Write-Output "TermKit Status"
             Write-Output "  Host     : $($Host.Name) (PS $($PSVersionTable.PSVersion))"
             Write-Output "  Mode     : $mode"
@@ -340,18 +354,30 @@ Uninstall / Restore:
             switch ($target) {
                 "" {
                     Write-Output "Usage: termkit mode <auto|plain|nf2|nf3>"
-                    Write-Output "  auto   Default auto-routing (nf2 universal; nf3 on WezTerm/ghostty)"
+                    Write-Output "  auto   Auto-route by terminal & installed Nerd Font (falls back to ASCII if none)"
                     Write-Output "  plain  Pure ASCII (no icons) for current window"
                     Write-Output "  nf2    Universal Nerd Font v2/v3 BMP icons for current window"
                     Write-Output "  nf3    Native eza Nerd Font v3 icons for current window"
                 }
                 "auto" {
-                    Remove-Item Env:TERMKIT_PLAIN, Env:EZA_CONFIG_DIR -ErrorAction SilentlyContinue
-                    $env:STARSHIP_CONFIG = Join-Path $cfgHome "starship.toml"
-                    if ($env:TERM_PROGRAM -in @("ghostty", "WezTerm")) {
+                    Remove-Item Env:TERMKIT_PLAIN, Env:TERMKIT_AUTO_PLAIN, Env:EZA_CONFIG_DIR -ErrorAction SilentlyContinue
+                    $detected = "nf2"
+                    if (Get-Command _TermKit-DetectFontMode -ErrorAction SilentlyContinue) {
+                        $detected = _TermKit-DetectFontMode
+                    }
+                    if ($detected -in @("plain", "auto-plain")) {
+                        if ($detected -eq "auto-plain") { $env:TERMKIT_AUTO_PLAIN = "1" }
+                        Remove-Item Env:EZA_ICONS_AUTO -ErrorAction SilentlyContinue
+                        $plainCfg = Join-Path $cfgHome "starship.plain.toml"
+                        if (Test-Path -LiteralPath $plainCfg) { $env:STARSHIP_CONFIG = $plainCfg }
+                        Write-Output "TermKit mode -> auto (plain-ascii: no Nerd Font detected; run 'termkit font nf3' or 'termkit font nf2')"
+                    }
+                    elseif ($detected -eq "nf3") {
+                        $env:STARSHIP_CONFIG = Join-Path $cfgHome "starship.toml"
                         Write-Output "TermKit mode -> auto (nf3 native)"
                     }
                     else {
+                        $env:STARSHIP_CONFIG = Join-Path $cfgHome "starship.toml"
                         $userTheme = Join-Path $cfgHome "eza\theme.yml"
                         if (-not (Test-Path -LiteralPath $userTheme) -and (Test-Path -LiteralPath (Join-Path $tkEzaDir "theme.yml"))) {
                             $env:EZA_CONFIG_DIR = $tkEzaDir
@@ -361,13 +387,13 @@ Uninstall / Restore:
                 }
                 { $_ -in @("plain", "ascii") } {
                     $env:TERMKIT_PLAIN = "1"
-                    Remove-Item Env:EZA_ICONS_AUTO -ErrorAction SilentlyContinue
+                    Remove-Item Env:TERMKIT_AUTO_PLAIN, Env:EZA_ICONS_AUTO -ErrorAction SilentlyContinue
                     $plainCfg = Join-Path $cfgHome "starship.plain.toml"
                     if (Test-Path -LiteralPath $plainCfg) { $env:STARSHIP_CONFIG = $plainCfg }
                     Write-Output "TermKit mode -> plain-ascii (current window)"
                 }
                 { $_ -in @("nf2", "v2") } {
-                    Remove-Item Env:TERMKIT_PLAIN -ErrorAction SilentlyContinue
+                    Remove-Item Env:TERMKIT_PLAIN, Env:TERMKIT_AUTO_PLAIN -ErrorAction SilentlyContinue
                     $env:STARSHIP_CONFIG = Join-Path $cfgHome "starship.toml"
                     if (Test-Path -LiteralPath (Join-Path $tkEzaDir "theme.yml")) { $env:EZA_CONFIG_DIR = $tkEzaDir }
                     Write-Output "TermKit mode -> nf2 universal (current window)"
@@ -375,7 +401,7 @@ Uninstall / Restore:
                     Write-Output $s2
                 }
                 { $_ -in @("nf3", "v3") } {
-                    Remove-Item Env:TERMKIT_PLAIN, Env:EZA_CONFIG_DIR -ErrorAction SilentlyContinue
+                    Remove-Item Env:TERMKIT_PLAIN, Env:TERMKIT_AUTO_PLAIN, Env:EZA_CONFIG_DIR -ErrorAction SilentlyContinue
                     $env:STARSHIP_CONFIG = Join-Path $cfgHome "starship.toml"
                     Write-Output "TermKit mode -> nf3 native (current window)"
                     $b1 = [char]::ConvertFromUtf32(0xF1183)
@@ -387,6 +413,19 @@ Uninstall / Restore:
                 default {
                     Write-Error "termkit mode: unknown mode '$target' (expected: auto|plain|nf2|nf3)"
                 }
+            }
+        }
+        "font" {
+            $fontScript = Join-Path $cfgHome "termkit\font.ps1"
+            if (Test-Path -LiteralPath $fontScript) {
+                $target = if ($arg2) { $arg2 } else { "list" }
+                & $fontScript -Action $target
+                if ($target -in @("nf3", "v3", "3", "jetbrains-nf3")) { termkit mode nf3 }
+                elseif ($target -in @("nf2", "v2", "2", "jetbrains-nf2")) { termkit mode nf2 }
+                elseif ($target -in @("reset", "restore", "uninstall", "remove")) { termkit mode auto }
+            }
+            else {
+                Write-Error "termkit font: font.ps1 not found. Run 'termkit update'."
             }
         }
         "theme" {

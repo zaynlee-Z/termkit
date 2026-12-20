@@ -128,6 +128,17 @@ termkit theme install-all    # 一次性导入全部 9 套主题，供 GUI 设�
 termkit theme reset          # 还原原终端配色配置
 ```
 
+### 字体管理（按需可选，无字体自动降级纯 ASCII）
+
+> 默认安装**不会**下载字体；在 `auto` 模式下，如果未检测到 Nerd Font（或 Windows Terminal 未配置 Nerd Font），自动平滑降级为**纯 ASCII 无图标模式**（告别 `?` 与方框；Ghostty / WezTerm / Termius / SSH 内置字体不受影响）。需要图标时可按需选择安装 v3 或 v2（仅下载 4 个核心字重 ~9.5 MB，用户本地安装免 root/管理员）：
+
+```bash
+termkit font list            # 查看当前字体检测状态与可选版本
+termkit font nf3             # 安装 JetBrainsMono Nerd Font v3 并自动写入 WT / Ghostty（推荐）
+termkit font nf2             # 安装 JetBrainsMono Nerd Font v2（经典 BMP 图标）
+termkit font reset           # 卸载 TermKit 管理的字体并还原终端字体配置
+```
+
 ### 一键卸载与还原
 
 所有改动的配置文件均自动备份为 `*.bak-<时间戳>`；随时一键清理并还原被禁用的旧提示符框架：
@@ -207,6 +218,7 @@ Full install is enabled by default; pass a tier or opt-out flag on constrained/o
 # Unix flags (./install.sh or curl ... | bash -s -- <flag>)
 --skip yazi,btm    # Skip specific tools (comma-separated, or TERMKIT_SKIP=yazi,btm)
 --theme tokyo-night # Optional: apply a curated Ghostty theme (default install leaves themes untouched)
+--font nf3         # Optional: install JetBrainsMono Nerd Font v3 or v2 (user-local, ~9.5 MB)
 --plain            # Force pure-ASCII (no icons) across all terminals
 --no-tools         # Skip installing all 10 optional CLI tools
 --no-zsh-plugins   # Skip zsh-autosuggestions & zsh-syntax-highlighting
@@ -222,6 +234,7 @@ Full install is enabled by default; pass a tier or opt-out flag on constrained/o
 -Tier Minimal      # Select tier: Full (default) | Standard | Minimal
 -Skip yazi,btm     # Skip specific tools (comma-separated)
 -Theme tokyo-night # Optional: apply a curated Windows Terminal theme (default leaves themes untouched)
+-Font nf3          # Optional: install JetBrainsMono Nerd Font v3 or v2 & configure WT (~9.5 MB)
 -Plain             # Force pure-ASCII (no icons)
 -NoTools           # Skip installing all 10 optional CLI tools
 -NoPkgMgr          # Skip auto-bootstrapping Scoop
@@ -254,7 +267,7 @@ Full install is enabled by default; pass a tier or opt-out flag on constrained/o
 | | `btm` / `jq` / `fastfetch` | Interactive system monitor / JSON processor / OS & hardware summary | On-demand only (0 ms login/startup cost) |
 | **Git** | `gst` / `gd` / `gds` / `glog [-N]` | `status -sb` / `diff` / `--staged` (`delta` highlighted) / graph log (`glog -5`) | Native `git` |
 | | `lg` | Interactive Git TUI (stage hunks, branches, conflicts, log) | `lazygit` (0 ms shell startup cost) |
-| **CLI** | `termkit --help [-cn]` / `status` / `mode` / `theme` / `update` / `refresh` | Cheat sheet / status / icon mode / themes / update / clear cache | Built-in everywhere |
+| **CLI** | `termkit --help [-cn]` / `status` / `mode` / `font` / `theme` / `update` / `refresh` | Cheat sheet / status / icon mode / fonts / themes / update / clear cache | Built-in everywhere |
 
 ### Optional Terminal Themes (Ghostty & Windows Terminal)
 
@@ -268,6 +281,17 @@ termkit theme list           # List all 9 themes with color swatches
 termkit theme tokyo-night    # Apply theme (WT reloads live; Ghostty reloads via Cmd/Ctrl+Shift+,)
 termkit theme install-all    # Import all 9 themes for picking in GUI settings
 termkit theme reset          # Restore original terminal theme config
+```
+
+### Optional Nerd Font Manager (Auto ASCII Fallback)
+
+> Default installation **never** downloads fonts. In `auto` mode, when no Nerd Font is installed (or Windows Terminal has no Nerd Font face configured), TermKit automatically falls back to **pure ASCII** (zero `?` or box glyphs; Ghostty / WezTerm / Termius / SSH keep their built-in icons). Install v3 or v2 on demand anytime (~9.5 MB for 4 core weights, user-local, zero root/admin):
+
+```bash
+termkit font list            # Show detected font status & available versions
+termkit font nf3             # Install JetBrainsMono Nerd Font v3 & configure WT / Ghostty (recommended)
+termkit font nf2             # Install JetBrainsMono Nerd Font v2 (classic BMP icons)
+termkit font reset           # Uninstall TermKit-managed fonts & restore terminal font config
 ```
 
 ### One-Click Uninstall & Restore

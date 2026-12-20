@@ -35,17 +35,86 @@ if begin; set -q SSH_CONNECTION; or set -q SSH_TTY; end
     end
 end
 
-# 3. Auto pure-ASCII fallback for non-Nerd-Font terminals
+# 3. Auto font & icon routing (plain-ascii fallback when no Nerd Font is detected)
+set -l _tk_font_mode ""
 if test "$TERMKIT_PLAIN" = "1"; or test "$TERM_PROGRAM" = "Apple_Terminal"; or test "$TERM" = "linux"
+    set _tk_font_mode "plain"
+else if test "$TERM_PROGRAM" = "ghostty"; or test "$TERM_PROGRAM" = "WezTerm"
+    set _tk_font_mode "nf3"
+else if test "$TERM_PROGRAM" = "Termius"; or set -q SSH_CONNECTION; or set -q SSH_TTY
+    set _tk_font_mode "nf2"
+else
+    set -l _tk_fcache "$_tk_cache_home/termkit/font-detect"
+    set -l _tk_fstate "$_tk_cfg_home/termkit/font.state"
+    set -l _tk_os (uname -s 2>/dev/null; or echo Linux)
+    set -l _tk_fdir "$HOME/.local/share/fonts"
+    if test "$_tk_os" = "Darwin"
+        set _tk_fdir "$HOME/Library/Fonts"
+    else if set -q WSL_DISTRO_NAME; and test -n "$WSL_DISTRO_NAME"
+        set _tk_fdir "/mnt/c/Windows/Fonts"
+    end
+    set -l _tk_wt_flag ""
+    if set -q WT_SESSION; and test -n "$WT_SESSION"
+        set _tk_wt_flag "1"
+    end
+    set -l _tk_m1 "0"
+    set -l _tk_m2 "0"
+    if test "$_tk_os" = "Darwin"
+        set _tk_m1 (stat -f '%m' "$_tk_fstate" 2>/dev/null; or echo 0)
+        set _tk_m2 (stat -f '%m' "$_tk_fdir" 2>/dev/null; or echo 0)
+    else
+        set _tk_m1 (stat -c '%Y' "$_tk_fstate" 2>/dev/null; or echo 0)
+        set _tk_m2 (stat -c '%Y' "$_tk_fdir" 2>/dev/null; or echo 0)
+    end
+    set -l _tk_fsig "$_tk_os|$_tk_wt_flag|$_tk_m1|$_tk_m2"
+    set -l _tk_csig ""
+    set -l _tk_cval ""
+    if test -r "$_tk_fcache"
+        set -l _tk_lines (cat "$_tk_fcache" 2>/dev/null)
+        if test (count $_tk_lines) -ge 2
+            set _tk_csig "$_tk_lines[1]"
+            set _tk_cval "$_tk_lines[2]"
+        end
+    end
+    if test "$_tk_csig" != "$_tk_fsig"; or test -z "$_tk_cval"
+        if test -r "$_tk_cfg_home/termkit/font.sh"
+            set _tk_cval (bash "$_tk_cfg_home/termkit/font.sh" detect 2>/dev/null; or echo nf2)
+        else
+            set _tk_cval "nf2"
+        end
+        mkdir -p "$_tk_cache_home/termkit"
+        printf '%s\n%s\n' "$_tk_fsig" "$_tk_cval" > "$_tk_fcache.tmp.$fish_pid" 2>/dev/null; and mv -f "$_tk_fcache.tmp.$fish_pid" "$_tk_fcache" 2>/dev/null; or true
+    end
+    set -l _tk_saved_font ""
+    if test -r "$_tk_fstate"
+        read -l _tk_saved_font < "$_tk_fstate"
+    end
+    if test "$_tk_cval" = "none"
+        set _tk_font_mode "auto-plain"
+    else if test "$_tk_cval" = "nf3"; and test "$_tk_saved_font" = "nf3"
+        set _tk_font_mode "nf3"
+    else
+        set _tk_font_mode "nf2"
+    end
+end
+
+if test "$_tk_font_mode" = "plain"; or test "$_tk_font_mode" = "auto-plain"
+    if test "$_tk_font_mode" = "auto-plain"
+        set -gx TERMKIT_AUTO_PLAIN 1
+    else
+        set -e TERMKIT_AUTO_PLAIN
+    end
     set -e EZA_ICONS_AUTO
     if test -z "$STARSHIP_CONFIG"; and test -f "$_tk_cfg_home/starship.plain.toml"
         set -gx STARSHIP_CONFIG "$_tk_cfg_home/starship.plain.toml"
     end
-end
-
-# 3b. NF-v2/v3 compatible eza icon theme (skipped on Ghostty/WezTerm which bundle NF-v3 natively, or if user has custom theme)
-if not set -q EZA_CONFIG_DIR; and test "$TERM_PROGRAM" != "ghostty"; and test "$TERM_PROGRAM" != "WezTerm"; and not test -f "$_tk_cfg_home/eza/theme.yml"; and test -f "$_tk_cfg_home/termkit/eza/theme.yml"
-    set -gx EZA_CONFIG_DIR "$_tk_cfg_home/termkit/eza"
+else if test "$_tk_font_mode" = "nf3"
+    set -e TERMKIT_AUTO_PLAIN
+else
+    set -e TERMKIT_AUTO_PLAIN
+    if not set -q EZA_CONFIG_DIR; and not test -f "$_tk_cfg_home/eza/theme.yml"; and test -f "$_tk_cfg_home/termkit/eza/theme.yml"
+        set -gx EZA_CONFIG_DIR "$_tk_cfg_home/termkit/eza"
+    end
 end
 
 # 4. Safe runtime prompt-hook sanitizer (only removes Oh My Posh hooks, preserves native Fish Vi prompt)
