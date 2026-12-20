@@ -1,5 +1,5 @@
 # TermKit Zsh initialization (~/.config/termkit/init.zsh)
-# Interactive-only, zero network calls, zero login banners, fast cached tool init.
+# Interactive-only, zero network calls, zero login banners, zero-fork cached init + zcompile.
 
 [[ -o interactive ]] || return 0
 [[ "${TERM:-}" == "dumb" ]] && return 0
@@ -7,7 +7,42 @@
 _tk_cfg_home="${XDG_CONFIG_HOME:-$HOME/.config}"
 _tk_cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/termkit/init"
 _tk_plugin_dir="${XDG_DATA_HOME:-$HOME/.local/share}/termkit/plugins"
-_tk_cache_ver="v1"
+_tk_cache_ver="v2"
+
+# Load built-in Zsh stat & datetime modules once (eliminates uname/stat/find subprocess forks)
+zmodload -F zsh/stat b:zstat 2>/dev/null || true
+zmodload zsh/datetime 2>/dev/null || true
+
+_tk_is_darwin=0
+[[ "${OSTYPE:-}" == darwin* ]] && _tk_is_darwin=1
+
+_tk_stat_meta() {
+  local p="$1"
+  local -A _st
+  if (( $+builtins[zstat] )) && zstat -H _st -- "$p" 2>/dev/null; then
+    REPLY="${_st[mtime]}:${_st[size]}"
+    return 0
+  fi
+  if (( _tk_is_darwin )); then
+    REPLY="$(stat -f '%m:%z' "$p" 2>/dev/null || echo 0)"
+  else
+    REPLY="$(stat -c '%Y:%s' "$p" 2>/dev/null || echo 0)"
+  fi
+}
+
+_tk_stat_mtime() {
+  local p="$1"
+  local -A _st
+  if (( $+builtins[zstat] )) && zstat -H _st -- "$p" 2>/dev/null; then
+    REPLY="${_st[mtime]}"
+    return 0
+  fi
+  if (( _tk_is_darwin )); then
+    REPLY="$(stat -f '%m' "$p" 2>/dev/null || echo 0)"
+  else
+    REPLY="$(stat -c '%Y' "$p" 2>/dev/null || echo 0)"
+  fi
+}
 
 # 1. PATH hygiene (user-local & Homebrew)
 for _tk_p in "$HOME/.local/bin" "/opt/homebrew/bin" "/usr/local/bin"; do
@@ -24,7 +59,7 @@ if [[ -n "${SSH_CONNECTION:-}${SSH_TTY:-}" ]] && [[ -n "${TERM:-}" ]] && (( $+co
   fi
 fi
 
-# 3. Auto font & icon routing (plain-ascii fallback when no Nerd Font is detected)
+# 3. Auto font & icon routing (plain-ascii fallback when no Nerd Font is detected; 0 forks on warm start)
 _tk_font_mode=""
 if [[ "${TERMKIT_PLAIN:-0}" == "1" || "${TERM_PROGRAM:-}" == "Apple_Terminal" || "${TERM:-}" == "linux" ]]; then
   _tk_font_mode="plain"
@@ -35,15 +70,12 @@ elif [[ "${TERM_PROGRAM:-}" == "Termius" || -n "${SSH_CONNECTION:-}${SSH_TTY:-}"
 else
   _tk_fcache="${XDG_CACHE_HOME:-$HOME/.cache}/termkit/font-detect"
   _tk_fstate="$_tk_cfg_home/termkit/font.state"
-  _tk_os="$(uname -s 2>/dev/null || echo Linux)"
   _tk_fdir="$HOME/.local/share/fonts"
-  [[ "$_tk_os" == "Darwin" ]] && _tk_fdir="$HOME/Library/Fonts"
+  (( _tk_is_darwin )) && _tk_fdir="$HOME/Library/Fonts"
   [[ -n "${WSL_DISTRO_NAME:-}" ]] && _tk_fdir="/mnt/c/Windows/Fonts"
-  if [[ "$_tk_os" == "Darwin" ]]; then
-    _tk_fsig="${_tk_os}|${WT_SESSION:+1}|$(stat -f '%m' "$_tk_fstate" 2>/dev/null || echo 0)|$(stat -f '%m' "$_tk_fdir" 2>/dev/null || echo 0)"
-  else
-    _tk_fsig="${_tk_os}|${WT_SESSION:+1}|$(stat -c '%Y' "$_tk_fstate" 2>/dev/null || echo 0)|$(stat -c '%Y' "$_tk_fdir" 2>/dev/null || echo 0)"
-  fi
+  _tk_stat_mtime "$_tk_fstate"; _tk_m1="$REPLY"
+  _tk_stat_mtime "$_tk_fdir"; _tk_m2="$REPLY"
+  _tk_fsig="${OSTYPE:-linux}|${WT_SESSION:+1}|${_tk_m1}|${_tk_m2}"
   _tk_csig=""
   _tk_cval=""
   if [[ -r "$_tk_fcache" ]]; then
@@ -67,7 +99,7 @@ else
   else
     _tk_font_mode="nf2"
   fi
-  unset _tk_fcache _tk_fstate _tk_os _tk_fdir _tk_fsig _tk_csig _tk_cval _tk_saved_font
+  unset _tk_fcache _tk_fstate _tk_fdir _tk_m1 _tk_m2 _tk_fsig _tk_csig _tk_cval _tk_saved_font
 fi
 
 if [[ "$_tk_font_mode" == "plain" || "$_tk_font_mode" == "auto-plain" ]]; then
@@ -97,7 +129,7 @@ done
 unset _tk_h
 RPROMPT=""
 
-# 5. Native Zsh ergonomics (history hygiene, case-insensitive completion, prefix Up/Down search)
+# 5. Native Zsh ergonomics (history hygiene, zcompiled compinit -C, prefix Up/Down search)
 HISTSIZE=50000
 SAVEHIST=50000
 [[ -z "${HISTFILE:-}" ]] && HISTFILE="${ZDOTDIR:-$HOME}/.zsh_history"
@@ -106,12 +138,23 @@ setopt HIST_IGNORE_ALL_DUPS HIST_IGNORE_SPACE SHARE_HISTORY INC_APPEND_HISTORY
 if (( ! ${+_comps} )); then
   autoload -Uz compinit
   _tk_zcompdump="${ZDOTDIR:-$HOME}/.zcompdump"
-  if [[ -f "$_tk_zcompdump" ]] && [[ -z $(find "$_tk_zcompdump" -mtime +1 2>/dev/null) ]]; then
+  _tk_comp_fresh=0
+  if [[ -f "$_tk_zcompdump" ]]; then
+    _tk_stat_mtime "$_tk_zcompdump"
+    if [[ -n "${EPOCHSECONDS:-}" && "$REPLY" =~ ^[0-9]+$ ]] && (( EPOCHSECONDS - REPLY < 86400 )); then
+      _tk_comp_fresh=1
+    fi
+  fi
+  if (( _tk_comp_fresh )); then
     compinit -C -d "$_tk_zcompdump"
   else
     compinit -d "$_tk_zcompdump"
+    [[ -f "$_tk_zcompdump" ]] && zcompile "$_tk_zcompdump" 2>/dev/null || true
   fi
-  unset _tk_zcompdump
+  if [[ -f "$_tk_zcompdump" && ( ! -f "${_tk_zcompdump}.zwc" || "$_tk_zcompdump" -nt "${_tk_zcompdump}.zwc" ) ]]; then
+    zcompile "$_tk_zcompdump" 2>/dev/null || true
+  fi
+  unset _tk_zcompdump _tk_comp_fresh
 fi
 zstyle ':completion:*' menu select
 zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}'
@@ -124,19 +167,14 @@ bindkey '^[[B' down-line-or-beginning-search
 bindkey '^[OA' up-line-or-beginning-search
 bindkey '^[OB' down-line-or-beginning-search
 
-# 6. Atomic signature-based init cache helper (avoids repeated subshell spawns)
+# 6. Zero-fork signature-based init cache helper with zcompile bytecode
 _tk_source_cached() {
   local name="$1"
   local bin_path="$2"
   shift 2
   local cache_file="$_tk_cache_dir/${name}.zsh"
-  local bin_meta=""
-  if [[ "$(uname -s 2>/dev/null)" == "Darwin" ]]; then
-    bin_meta="$(stat -f '%m:%z' "$bin_path" 2>/dev/null || echo 0)"
-  else
-    bin_meta="$(stat -c '%Y:%s' "$bin_path" 2>/dev/null || echo 0)"
-  fi
-  local sig="# termkit-cache-${_tk_cache_ver}|${bin_path}|${bin_meta}"
+  _tk_stat_meta "$bin_path"
+  local sig="# termkit-cache-${_tk_cache_ver}|${bin_path}|${REPLY}"
   local cur_sig=""
   [[ -s "$cache_file" ]] && IFS= read -r cur_sig < "$cache_file"
 
@@ -145,10 +183,13 @@ _tk_source_cached() {
     local tmp_file="${cache_file}.tmp.$$"
     if { printf '%s\n' "$sig"; "$@"; } > "$tmp_file" 2>/dev/null && [[ -s "$tmp_file" ]]; then
       mv -f "$tmp_file" "$cache_file"
+      zcompile "$cache_file" 2>/dev/null || true
     else
       rm -f "$tmp_file"
       return 1
     fi
+  elif [[ ! -f "${cache_file}.zwc" || "$cache_file" -nt "${cache_file}.zwc" ]]; then
+    zcompile "$cache_file" 2>/dev/null || true
   fi
   source "$cache_file"
 }
@@ -180,10 +221,15 @@ if (( $+commands[zoxide] )); then
   _tk_source_cached "zoxide" "$commands[zoxide]" "$commands[zoxide]" init zsh || true
 fi
 
-# 8. Curated aliases & helpers
-if [[ -r "$_tk_cfg_home/termkit/aliases.sh" ]]; then
-  source "$_tk_cfg_home/termkit/aliases.sh"
+# 8. Curated aliases & helpers (zcompiled for fast load)
+_tk_aliases="$_tk_cfg_home/termkit/aliases.sh"
+if [[ -r "$_tk_aliases" ]]; then
+  if [[ ! -f "${_tk_aliases}.zwc" || "$_tk_aliases" -nt "${_tk_aliases}.zwc" ]]; then
+    zcompile "$_tk_aliases" 2>/dev/null || true
+  fi
+  source "$_tk_aliases"
 fi
+unset _tk_aliases
 
 # 9. Lightweight Zsh plugins (skipped if user/OMZ already loaded them)
 if (( ! ${+ZSH_AUTOSUGGEST_STRATEGY} )); then
@@ -202,7 +248,7 @@ if (( ! ${+ZSH_AUTOSUGGEST_STRATEGY} )); then
   unset _tk_as
 fi
 
-# 10. Starship prompt (full init cached)
+# 10. Starship prompt (full init cached & zcompiled)
 if (( $+commands[starship] )); then
   _tk_source_cached "starship" "$commands[starship]" "$commands[starship]" init zsh --print-full-init || true
 fi
@@ -223,4 +269,5 @@ if (( ! ${+ZSH_HIGHLIGHT_VERSION} && ! ${+FAST_HIGHLIGHT} )); then
   unset _tk_sh
 fi
 
-unset _tk_cfg_home _tk_cache_dir _tk_plugin_dir _tk_cache_ver
+unfunction _tk_stat_meta _tk_stat_mtime 2>/dev/null || true
+unset _tk_cfg_home _tk_cache_dir _tk_plugin_dir _tk_cache_ver _tk_is_darwin REPLY

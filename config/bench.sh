@@ -90,7 +90,7 @@ if os.path.isfile(rc_file):
             if s == "# >>> termkit-starship >>>": in_tk = True; continue
             if s == "# <<< termkit-starship <<<": in_tk = False; continue
             if in_tk or not s or s.startswith("#"): continue
-            for kw in ("nvm", "conda", "fnm", "pyenv", "rbenv", "oh-my-zsh", "brew shellenv", "sdkman"):
+            for kw in ("nvm", "conda", "fnm", "pyenv", "rbenv", "oh-my-zsh", "brew shellenv", "sdkman", "lightweight-terminal", ".config/terminal"):
                 if kw in s.lower():
                     heavy.append((i, kw, s[:72]))
                     break

@@ -38,7 +38,8 @@ elif [ "${TERM_PROGRAM:-}" = "Termius" ] || [ -n "${SSH_CONNECTION:-}${SSH_TTY:-
 else
   _tk_fcache="${XDG_CACHE_HOME:-$HOME/.cache}/termkit/font-detect"
   _tk_fstate="$_tk_cfg_home/termkit/font.state"
-  _tk_os="$(uname -s 2>/dev/null || echo Linux)"
+  _tk_os="Linux"
+  case "${OSTYPE:-}" in darwin*) _tk_os="Darwin" ;; esac
   _tk_fdir="$HOME/.local/share/fonts"
   [ "$_tk_os" = "Darwin" ] && _tk_fdir="$HOME/Library/Fonts"
   [ -n "${WSL_DISTRO_NAME:-}" ] && _tk_fdir="/mnt/c/Windows/Fonts"
@@ -145,11 +146,10 @@ _tk_source_cached() {
   shift 2
   local cache_file="$_tk_cache_dir/${name}.bash"
   local bin_meta=""
-  if [ "$(uname -s 2>/dev/null)" = "Darwin" ]; then
-    bin_meta="$(stat -f '%m:%z' "$bin_path" 2>/dev/null || echo 0)"
-  else
-    bin_meta="$(stat -c '%Y:%s' "$bin_path" 2>/dev/null || echo 0)"
-  fi
+  case "${OSTYPE:-}" in
+    darwin*) bin_meta="$(stat -f '%m:%z' "$bin_path" 2>/dev/null || echo 0)" ;;
+    *)       bin_meta="$(stat -c '%Y:%s' "$bin_path" 2>/dev/null || echo 0)" ;;
+  esac
   local sig="# termkit-cache-${_tk_cache_ver}|${bin_path}|${bin_meta}"
   local cur_sig=""
   [ -s "$cache_file" ] && IFS= read -r cur_sig < "$cache_file"
