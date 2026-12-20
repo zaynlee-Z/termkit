@@ -239,10 +239,54 @@ function Resolve-TtfFamilyName([string]$TtfPath, [string]$Fallback) {
     return $Fallback
 }
 
+function Get-EffectiveAutoMode {
+    if ($env:TERMKIT_PLAIN -eq "1") { return "plain" }
+    if ($env:TERM_PROGRAM -in @("ghostty", "WezTerm")) { return "nf3" }
+    if ($env:TERM_PROGRAM -eq "Termius") { return "nf2" }
+
+    $wt = Find-WtSettings
+    if ($env:WT_SESSION -and $wt) {
+        try {
+            $wtText = [IO.File]::ReadAllText($wt)
+            if ($wtText -notmatch '(?i)"face"\s*:\s*"[^"]*(nerd|\bnf\b|\bnfm\b|\bnfp\b|nerdfont|caskaydia)') {
+                return "auto-plain"
+            }
+        }
+        catch {}
+    }
+
+    if (Test-Path -LiteralPath $stateFile) {
+        $saved = ([IO.File]::ReadAllText($stateFile)).Trim()
+        if ($saved -in @("nf3", "nf2") -and (Test-Path -LiteralPath $manifestFile)) {
+            $first = Get-Content -LiteralPath $manifestFile -TotalCount 1 -ErrorAction SilentlyContinue
+            if ($first) {
+                $fp = ($first.Split("|"))[0]
+                if ($fp -and (Test-Path -LiteralPath $fp)) { return $saved }
+            }
+        }
+    }
+
+    $sys = Get-SystemFontStatus
+    if ($sys -eq "none") { return "auto-plain" }
+    return "nf2"
+}
+
+function Rebuild-TermKitBundle {
+    $builder = Join-Path $tkDir "build-cache.ps1"
+    if (Test-Path -LiteralPath $builder) {
+        try { & $builder } catch {}
+    }
+}
+
 $req = $Action.Trim().ToLowerInvariant()
 
 if ($req -eq "detect") {
     Write-Output (Get-SystemFontStatus)
+    return
+}
+
+if ($req -eq "detect-mode") {
+    Write-Output (Get-EffectiveAutoMode)
     return
 }
 
@@ -274,6 +318,7 @@ if ($req -in @("reset", "restore", "uninstall", "remove")) {
     Remove-Item -LiteralPath $stateFile -Force -ErrorAction SilentlyContinue
     Reset-WtFontFace
     Notify-FontChange
+    Rebuild-TermKitBundle
     Write-Host "Removed TermKit-managed Nerd Font files & reset font state."
     return
 }
@@ -343,6 +388,7 @@ try {
     Write-Host "  Dir    : $fontDir"
     Write-Host "  Family : $family"
     Set-WtFontFace $family
+    Rebuild-TermKitBundle
     Write-Host "  Tip    : Restart Windows Terminal once so Windows reloads the new font."
 }
 finally {

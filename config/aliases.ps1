@@ -382,8 +382,10 @@ Uninstall / Restore:
                 "auto" {
                     Remove-Item Env:TERMKIT_PLAIN, Env:TERMKIT_AUTO_PLAIN, Env:EZA_CONFIG_DIR -ErrorAction SilentlyContinue
                     $detected = "nf2"
-                    if (Get-Command _TermKit-DetectFontMode -ErrorAction SilentlyContinue) {
-                        $detected = _TermKit-DetectFontMode -NoCache
+                    $fontScript = Join-Path $cfgHome "termkit\font.ps1"
+                    if (Test-Path -LiteralPath $fontScript) {
+                        $det = (& $fontScript -Action "detect-mode" 2>$null | Select-Object -First 1)
+                        if ($det) { $detected = $det }
                     }
                     if ($detected -in @("plain", "auto-plain")) {
                         if ($detected -eq "auto-plain") { $env:TERMKIT_AUTO_PLAIN = "1" }
@@ -504,7 +506,14 @@ Uninstall / Restore:
             if (Test-Path -LiteralPath $cacheDir) {
                 Remove-Item -LiteralPath $cacheDir -Recurse -Force
             }
-            Write-Output "Cleared TermKit init cache ($cacheDir). Reopen terminal to rebuild."
+            $builder = Join-Path $cfgHome "termkit\build-cache.ps1"
+            if (Test-Path -LiteralPath $builder) {
+                & $builder
+                Write-Output "Rebuilt TermKit PowerShell bundle ($cacheDir\bundle.ps1)."
+            }
+            else {
+                Write-Output "Cleared TermKit init cache ($cacheDir). Reopen terminal to rebuild."
+            }
         }
         default {
             Write-Error "termkit: unknown subcommand '$cmd'. Run 'termkit --help'."

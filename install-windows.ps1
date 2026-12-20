@@ -425,7 +425,7 @@ try {
         Copy-Item -LiteralPath $sourcePlain -Destination $plainPath -Force
     }
 
-    foreach ($rel in @("config/init.ps1", "config/aliases.ps1", "config/themes.conf", "config/theme.ps1", "config/font.ps1")) {
+    foreach ($rel in @("config/init.ps1", "config/build-cache.ps1", "config/aliases.ps1", "config/themes.conf", "config/theme.ps1", "config/font.ps1")) {
         $src = Resolve-RepoFile $rel
         $dest = Join-Path $termkitCfgDir (Split-Path -Leaf $rel)
         Copy-Item -LiteralPath $src -Destination $dest -Force
@@ -456,9 +456,13 @@ try {
         }
     }
 
-    # Clear stale init cache
+    # Clear stale init cache and pre-build bundle.ps1 so even the very first launch is warm
     if (Test-Path -LiteralPath $termkitCacheDir) {
         Remove-Item -LiteralPath $termkitCacheDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    $cacheBuilder = Join-Path $termkitCfgDir "build-cache.ps1"
+    if (Test-Path -LiteralPath $cacheBuilder) {
+        try { & $cacheBuilder } catch {}
     }
 
     # 4. Optional Git Bash configuration
