@@ -42,6 +42,7 @@ CHECK_MODE=0
 SKIP_TOOLS="${TERMKIT_SKIP:-}"
 THEME_NAME="${TERMKIT_THEME:-}"
 FONT_CHOICE="${TERMKIT_FONT:-}"
+CLEAN_MODE=0
 TARGET_SHELL="auto"
 
 STAMP="$(date +%Y%m%d-%H%M%S)"
@@ -74,6 +75,7 @@ Options:
   --skip <list>       Skip specific tools (comma-separated, e.g. --skip yazi,lazygit,btm,jq)
   --theme <id>        Optional: apply a curated Ghostty theme (run 'termkit theme list')
   --font <nf3|nf2>    Optional: install JetBrainsMono Nerd Font v3 or v2 (user-local, ~9.5 MB)
+  --clean             Optional: auto-clean duplicate legacy hooks in rc (keeps custom env, backed up)
   --no-tools          Skip installing all optional CLI tools
   --no-zsh-plugins    Skip installing zsh-autosuggestions & zsh-syntax-highlighting
   --no-brew           Skip auto-installing Homebrew on macOS when missing
@@ -110,6 +112,7 @@ TermKit — 轻量跨平台终端提效工具箱（Starship + 11 个 CLI 工具 
   --skip <列表>       过滤跳过指定工具（逗号分隔，如 --skip yazi,lazygit,btm,jq）
   --theme <主题名>    可选：同时为 Ghostty 应用内置配色主题（默认不修改终端配色）
   --font <nf3|nf2>    可选：按需安装 JetBrainsMono Nerd Font v3/v2（默认不装，免 root）
+  --clean             可选：自动按块清理旧 rc 中与 TermKit 重复的钩子（保留自定义环境变量，自动备份）
   --no-tools          跳过安装全部可选 CLI 工具
   --no-zsh-plugins    跳过安装 Zsh 自动建议与语法高亮插件
   --no-brew           macOS 下不自动安装 Homebrew
@@ -180,6 +183,10 @@ while [[ $# -gt 0 ]]; do
       fi
       FONT_CHOICE="$2"
       shift 2
+      ;;
+    --clean)
+      CLEAN_MODE=1
+      shift
       ;;
     --no-zsh-plugins)
       NO_ZSH_PLUGINS=1
@@ -637,13 +644,13 @@ if [[ "$PLAIN_MODE" -eq 0 ]]; then
   fi
 fi
 
-for rel in config/init.zsh config/init.bash config/init.fish config/aliases.sh config/aliases.fish config/themes.conf config/theme.sh config/font.sh config/bench.sh; do
+for rel in config/init.zsh config/init.bash config/init.fish config/aliases.sh config/aliases.fish config/themes.conf config/theme.sh config/font.sh config/bench.sh config/clean.sh; do
   src="$(resolve_repo_file "$rel")"
   dest="$TERMKIT_CFG_DIR/$(basename -- "$rel")"
   cp -f "$src" "$dest"
   chmod 644 "$dest"
 done
-chmod 755 "$TERMKIT_CFG_DIR/theme.sh" "$TERMKIT_CFG_DIR/font.sh" "$TERMKIT_CFG_DIR/bench.sh"
+chmod 755 "$TERMKIT_CFG_DIR/theme.sh" "$TERMKIT_CFG_DIR/font.sh" "$TERMKIT_CFG_DIR/bench.sh" "$TERMKIT_CFG_DIR/clean.sh"
 
 mkdir -p "$TERMKIT_CFG_DIR/eza"
 src_eza_theme="$(resolve_repo_file "config/eza-theme.yml")"
@@ -1176,6 +1183,19 @@ fi
 # Optional: install Nerd Font v3/v2 ONLY when explicitly requested via --font
 if [[ -n "$FONT_CHOICE" ]] && [[ -x "$TERMKIT_CFG_DIR/font.sh" ]]; then
   bash "$TERMKIT_CFG_DIR/font.sh" "$FONT_CHOICE" || true
+fi
+
+# Optional: clean duplicate legacy hooks ONLY when explicitly requested via --clean
+if [[ "$CLEAN_MODE" -eq 1 ]] && [[ -x "$TERMKIT_CFG_DIR/clean.sh" ]]; then
+  if should_configure_zsh; then
+    TERMKIT_CLEAN_SHELL=zsh bash "$TERMKIT_CFG_DIR/clean.sh" auto || true
+  fi
+  if should_configure_bash; then
+    TERMKIT_CLEAN_SHELL=bash bash "$TERMKIT_CFG_DIR/clean.sh" auto || true
+  fi
+  if should_configure_fish; then
+    TERMKIT_CLEAN_SHELL=fish bash "$TERMKIT_CFG_DIR/clean.sh" auto || true
+  fi
 fi
 
 # Clear stale init cache so next shell open generates fresh cached hooks

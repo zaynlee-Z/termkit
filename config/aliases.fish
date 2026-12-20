@@ -252,6 +252,7 @@ function _termkit_help_cn
     echo "  termkit --help [-cn]              查看速查表（加 -cn 显示中文说明）"
     echo "  termkit status                    查看当前终端、模式、生效配置及工具状态"
     echo "  termkit bench [次数]              全方位启动与提示符延迟体检（默认测 3 次）"
+    echo "  termkit clean [auto|all|restore]  交互式按块清理旧 rc 重复/慢钩子（自动备份+语法校验）"
     echo "  termkit mode <auto|plain|nf2|nf3> 切换当前终端窗口图标模式（auto 无字体自动切 ASCII）"
     echo "  termkit font [list|nf3|nf2|reset] 按需安装 Nerd Font v3/v2（默认不装，免 root）"
     echo "  termkit theme [list|<主题>|install-all|reset] 切换/导入/还原 Ghostty 配色主题"
@@ -326,6 +327,7 @@ function termkit --description "TermKit CLI help, status, mode switching, and ca
             echo "  termkit --help [-cn]              Show this quick reference (add -cn for Chinese)"
             echo "  termkit status                    Show terminal mode, active config & tool status"
             echo "  termkit bench [N]                 Benchmark shell startup, prompt render & slow rc hooks"
+            echo "  termkit clean [auto|all|restore]  Interactive block-level rc cleaner (syntax-checked + backup)"
             echo "  termkit mode <auto|plain|nf2|nf3> Switch icon mode (auto falls back to ASCII if no NF)"
             echo "  termkit font [list|nf3|nf2|reset] Opt-in Nerd Font v3/v2 installer (user-local)"
             echo "  termkit theme [list|<id>|install-all|reset]   Apply/install/reset Ghostty theme"
@@ -536,6 +538,17 @@ function termkit --description "TermKit CLI help, status, mode switching, and ca
                 source "$cfg_home/termkit/aliases.fish"
             end
             echo "Reloaded aliases in current window (reopen terminal if prompt/init changed)."
+        case clean
+            set -l sub ""
+            if test (count $argv) -gt 1
+                set sub $argv[2]
+            end
+            if test -r "$cfg_home/termkit/clean.sh"
+                TERMKIT_CLEAN_SHELL=fish bash "$cfg_home/termkit/clean.sh" "$sub"
+            else
+                echo "termkit clean: clean.sh not found. Run 'termkit update'." >&2
+                return 1
+            end
         case bench
             set -l runs "3"
             if test (count $argv) -gt 1

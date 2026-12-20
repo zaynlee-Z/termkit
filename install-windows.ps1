@@ -10,6 +10,7 @@ param(
     [string[]]$Skip,
     [string]$Theme,
     [string]$Font,
+    [switch]$Clean,
     [switch]$NoTools,
     [switch]$NoPkgMgr,
     [switch]$NoInstall,
@@ -425,7 +426,7 @@ try {
         Copy-Item -LiteralPath $sourcePlain -Destination $plainPath -Force
     }
 
-    foreach ($rel in @("config/init.ps1", "config/build-cache.ps1", "config/aliases.ps1", "config/themes.conf", "config/theme.ps1", "config/font.ps1", "config/bench.ps1")) {
+    foreach ($rel in @("config/init.ps1", "config/build-cache.ps1", "config/aliases.ps1", "config/themes.conf", "config/theme.ps1", "config/font.ps1", "config/bench.ps1", "config/clean.ps1")) {
         $src = Resolve-RepoFile $rel
         $dest = Join-Path $termkitCfgDir (Split-Path -Leaf $rel)
         Copy-Item -LiteralPath $src -Destination $dest -Force
@@ -453,6 +454,16 @@ try {
         $fontScript = Join-Path $termkitCfgDir "font.ps1"
         if (Test-Path -LiteralPath $fontScript) {
             try { & $fontScript -Action $Font } catch { Write-Warning "Font install skipped: $($_.Exception.Message)" }
+        }
+    }
+
+    # Optional: clean duplicate legacy hooks ONLY when explicitly requested via -Clean
+    if ($Clean) {
+        $cleanScript = Join-Path $termkitCfgDir "clean.ps1"
+        if (Test-Path -LiteralPath $cleanScript) {
+            foreach ($p in $profileTargets) {
+                try { & $cleanScript -Action "auto" -ProfilePath $p } catch { Write-Warning "Clean skipped for ${p}: $($_.Exception.Message)" }
+            }
         }
     }
 

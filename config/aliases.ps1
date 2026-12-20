@@ -217,6 +217,7 @@ TermKit v2.0 - 轻量跨平台终端提效工具箱（系统原语 ls/cat/cd/rm/
   termkit --help [-cn]              查看速查表（加 -cn 显示中文说明）
   termkit status                    查看当前终端、模式、生效配置及工具状态
   termkit bench [次数]              全方位启动与提示符延迟体检（默认测 3 次）
+  termkit clean [auto|all|restore]  交互式按块清理旧 Profile 重复/慢钩子（AST 校验+自动备份）
   termkit mode <auto|plain|nf2|nf3> 切换当前终端窗口图标模式（auto 无字体自动切 ASCII）
   termkit font [list|nf3|nf2|reset] 按需安装 Nerd Font v3/v2（默认不装，免管理员）
   termkit theme [list|<主题>|install-all|reset] 切换/导入/还原 Windows Terminal 主题
@@ -290,6 +291,7 @@ Usage:
   termkit --help [-cn]              Show this quick reference (add -cn for Chinese)
   termkit status                    Show active config & tool status
   termkit bench [N]                 Benchmark shell startup, prompt render & slow profile lines
+  termkit clean [auto|all|restore]  Interactive AST profile cleaner (syntax-checked + backup)
   termkit mode <auto|plain|nf2|nf3> Switch icon mode (auto falls back to ASCII if no NF)
   termkit font [list|nf3|nf2|reset] Opt-in Nerd Font v3/v2 installer (user-local)
   termkit theme [list|<id>|install-all|reset]   Apply/install/reset Windows Terminal theme
@@ -502,6 +504,15 @@ Uninstall / Restore:
             $aliasFile = Join-Path $cfgHome "termkit\aliases.ps1"
             if (Test-Path -LiteralPath $aliasFile) { . $aliasFile }
             Write-Output "Reloaded aliases in current window (reopen pwsh if prompt/init changed)."
+        }
+        "clean" {
+            $cleanScript = Join-Path $cfgHome "termkit\clean.ps1"
+            if (Test-Path -LiteralPath $cleanScript) {
+                & $cleanScript -Action $arg2
+            }
+            else {
+                Write-Error "termkit clean: clean.ps1 not found. Run 'termkit update'."
+            }
         }
         "bench" {
             $benchScript = Join-Path $cfgHome "termkit\bench.ps1"

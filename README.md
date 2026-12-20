@@ -65,6 +65,8 @@ irm https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install-windows.ps1
 # Unix 常用参数（本地 ./install.sh 或 curl ... | bash -s -- <参数>）
 --skip yazi,btm    # 过滤跳过指定工具（支持逗号分隔，或设 TERMKIT_SKIP=yazi,btm）
 --theme tokyo-night # 可选：安装时顺便为 Ghostty 应用配色主题（默认不修改终端配色）
+--font nf3         # 可选：按需安装 JetBrainsMono Nerd Font v3/v2（~9.5 MB，免 root）
+--clean            # 可选：自动按块清理旧 rc 重复钩子（保留环境变量，自动备份）
 --plain            # 全终端强制纯 ASCII 无图标
 --no-tools         # 跳过安装全部 10 个可选 CLI 工具
 --no-zsh-plugins   # 不安装 Zsh 自动建议/语法高亮插件
@@ -80,6 +82,8 @@ irm https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install-windows.ps1
 -Tier Minimal      # 切换档位：Full (默认) | Standard | Minimal
 -Skip yazi,btm     # 过滤跳过指定工具（逗号分隔）
 -Theme tokyo-night # 可选：安装时顺便为 Windows Terminal 应用配色主题（默认不修改终端配色）
+-Font nf3          # 可选：按需安装 JetBrainsMono Nerd Font v3/v2 并写入 WT（~9.5 MB）
+-Clean             # 可选：自动按块清理旧 Profile 重复钩子（保留环境变量，自动备份）
 -Plain             # 强制纯 ASCII 无图标
 -NoTools           # 跳过安装全部 10 个可选 CLI 工具
 -NoPkgMgr          # 不自动补装 Scoop
@@ -112,7 +116,7 @@ irm https://raw.githubusercontent.com/zaynlee-Z/termkit/main/install-windows.ps1
 | | `btm` / `jq` / `fastfetch` | 交互式系统监控 / JSON 处理 / 系统信息概览 | 按需手动调用（0 登录刷屏与启动开销） |
 | **Git** | `gst` / `gd` / `gds` / `glog [-N]` | `status -sb` / `diff` / `--staged`（`delta` 高亮） / 紧凑提交图（如 `glog -5`） | 原生 `git` |
 | | `lg` | 交互式 Git TUI（暂存块/分支/冲突/历史） | `lazygit`（按需启动，0 开壳开销） |
-| **帮助与管理** | `termkit --help [-cn]` / `status` / `mode` / `theme` / `update` / `refresh` | 中英文速查 / 状态 / 图标模式 / 终端主题 / 更新 / 清缓存 | 全平台内置 |
+| **帮助与管理** | `termkit --help [-cn]` / `status` / `bench` / `clean` / `mode` / `font` / `theme` / `update` / `refresh` | 速查 / 状态 / 延迟体检 / 交互式净化 / 图标模式 / 字体 / 主题 / 更新 / 重建缓存 | 全平台内置 |
 
 ### 可选终端配色主题（Ghostty & Windows Terminal 独立切换）
 
@@ -219,6 +223,7 @@ Full install is enabled by default; pass a tier or opt-out flag on constrained/o
 --skip yazi,btm    # Skip specific tools (comma-separated, or TERMKIT_SKIP=yazi,btm)
 --theme tokyo-night # Optional: apply a curated Ghostty theme (default install leaves themes untouched)
 --font nf3         # Optional: install JetBrainsMono Nerd Font v3 or v2 (user-local, ~9.5 MB)
+--clean            # Optional: auto-clean duplicate legacy rc hooks (keeps custom env, backed up)
 --plain            # Force pure-ASCII (no icons) across all terminals
 --no-tools         # Skip installing all 10 optional CLI tools
 --no-zsh-plugins   # Skip zsh-autosuggestions & zsh-syntax-highlighting
@@ -235,6 +240,7 @@ Full install is enabled by default; pass a tier or opt-out flag on constrained/o
 -Skip yazi,btm     # Skip specific tools (comma-separated)
 -Theme tokyo-night # Optional: apply a curated Windows Terminal theme (default leaves themes untouched)
 -Font nf3          # Optional: install JetBrainsMono Nerd Font v3 or v2 & configure WT (~9.5 MB)
+-Clean             # Optional: auto-clean duplicate legacy profile hooks (keeps custom env, backed up)
 -Plain             # Force pure-ASCII (no icons)
 -NoTools           # Skip installing all 10 optional CLI tools
 -NoPkgMgr          # Skip auto-bootstrapping Scoop
@@ -267,7 +273,7 @@ Full install is enabled by default; pass a tier or opt-out flag on constrained/o
 | | `btm` / `jq` / `fastfetch` | Interactive system monitor / JSON processor / OS & hardware summary | On-demand only (0 ms login/startup cost) |
 | **Git** | `gst` / `gd` / `gds` / `glog [-N]` | `status -sb` / `diff` / `--staged` (`delta` highlighted) / graph log (`glog -5`) | Native `git` |
 | | `lg` | Interactive Git TUI (stage hunks, branches, conflicts, log) | `lazygit` (0 ms shell startup cost) |
-| **CLI** | `termkit --help [-cn]` / `status` / `mode` / `font` / `theme` / `update` / `refresh` | Cheat sheet / status / icon mode / fonts / themes / update / clear cache | Built-in everywhere |
+| **CLI** | `termkit --help [-cn]` / `status` / `bench` / `clean` / `mode` / `font` / `theme` / `update` / `refresh` | Cheat sheet / status / latency bench / interactive rc cleaner / icon mode / fonts / themes / update / rebuild cache | Built-in everywhere |
 
 ### Optional Terminal Themes (Ghostty & Windows Terminal)
 
