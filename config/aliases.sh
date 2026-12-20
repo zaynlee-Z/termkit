@@ -290,7 +290,7 @@ TermKit v2.0 — 轻量跨平台终端提效工具箱（系统原语 ls/cat/cd/r
   termkit theme install-all         写入全部 9 套主题文件供自由切换
   termkit theme reset               一键还原回应用主题前的配置
   内置主题: tokyo-night | termius-dark | aura | one-dark | one-light
-            github-dark | github-light | catppuccin-mocha | kanagawa
+            github-dark | github-light | catppuccin-mocha | kanagawa | macos-glass(macOS原生玻璃)
 
 字体管理（按需手动，无字体时 auto 自动降级为纯 ASCII）:
   termkit font list                 查看本机字体检测状态与可选版本
@@ -361,7 +361,7 @@ Terminal Themes (Ghostty, opt-in):
   termkit theme install-all         Install all 9 theme files for switching
   termkit theme reset               Restore previous Ghostty config
   Themes: tokyo-night | termius-dark | aura | one-dark | one-light
-          github-dark | github-light | catppuccin-mocha | kanagawa
+          github-dark | github-light | catppuccin-mocha | kanagawa | macos-glass(macOS)
 
 Nerd Font Manager (opt-in; auto falls back to ASCII when no Nerd Font found):
   termkit font list                 Check detected Nerd Font status & options

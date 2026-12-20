@@ -59,11 +59,15 @@ list_themes() {
     hex_swatch "$c6"
     printf '\n'
   done < "$THEMES_FILE"
+  if [[ "$(uname -s 2>/dev/null)" == "Darwin" ]]; then
+    idx=$((idx + 1))
+    printf '  %2d. %-18s %-18s [macOS Native Liquid Glass / Blur: Ghostty + Terminal.app]\n' "$idx" "macos-glass" "macOS Glass (Sys)"
+  fi
   echo ""
   echo "Usage:"
-  echo "  termkit theme <id|1-9>     Apply theme to Ghostty (e.g. termkit theme 1 or tokyo-night)"
-  echo "  termkit theme install-all  Install all 9 themes into Ghostty themes folder"
-  echo "  termkit theme reset        Remove TermKit theme override from Ghostty config"
+  echo "  termkit theme <id|1-10>    Apply theme (e.g. termkit theme 1 or macos-glass on macOS)"
+  echo "  termkit theme install-all  Install all 9 color themes into Ghostty themes folder"
+  echo "  termkit theme reset        Restore previous Ghostty & Terminal.app theme config"
 }
 
 write_ghostty_theme_file() {
@@ -114,7 +118,7 @@ disable_existing_ghostty_theme() {
     $0 == ms { in_tk = 1; print; next }
     $0 == me { in_tk = 0; print; next }
     in_tk { print; next }
-    /^[[:space:]]*theme[[:space:]]*=/ && index($0, "[termkit-theme-disabled]") == 0 {
+    /^[[:space:]]*(theme|window-theme|macos-titlebar-style|background-opacity|background-blur|background-blur-radius)[[:space:]]*=/ && index($0, "[termkit-theme-disabled]") == 0 {
       print "# [termkit-theme-disabled] " $0
       next
     }
@@ -199,17 +203,93 @@ install_all_ghostty() {
   echo "Use 'termkit theme <id>' to activate one."
 }
 
+apply_macos_glass() {
+  if [[ "$(uname -s 2>/dev/null)" != "Darwin" ]]; then
+    echo "macos-glass uses Apple native Liquid Glass / macOS blur and is only supported on macOS." >&2
+    exit 1
+  fi
+  resolve_ghostty_paths
+
+  local mac_ver mac_major blur_val term_profile appearance
+  mac_ver="$(sw_vers -productVersion 2>/dev/null || echo 15.0)"
+  mac_major="${mac_ver%%.*}"
+  appearance="$(defaults read -g AppleInterfaceStyle 2>/dev/null || echo Light)"
+
+  if [[ "$mac_major" =~ ^[0-9]+$ && "$mac_major" -ge 26 ]]; then
+    blur_val="macos-glass-regular"
+    if [[ "$appearance" == "Dark" ]]; then
+      term_profile="Clear Dark"
+    else
+      term_profile="Clear Light"
+    fi
+  else
+    blur_val="20"
+    term_profile="Pro"
+  fi
+
+  # 1. Ghostty: native system appearance + built-in themes + macOS Liquid Glass / blur
+  mkdir -p "$GHOSTTY_DIR"
+  if [[ -f "$GHOSTTY_CFG" ]]; then
+    cp -f "$GHOSTTY_CFG" "${GHOSTTY_CFG}.bak-${STAMP}"
+    ls -1t "${GHOSTTY_CFG}.bak-20"* 2>/dev/null | sed -n '3,999p' | while IFS= read -r _old; do [ -n "$_old" ] && rm -f "$_old"; done
+    strip_theme_block "$GHOSTTY_CFG"
+    disable_existing_ghostty_theme "$GHOSTTY_CFG"
+  fi
+  cat >> "$GHOSTTY_CFG" <<EOF
+
+${MARKER_START}
+# macOS Native Glass (system-adaptive built-in themes, zero custom palette)
+theme = light:GitHub Light Default,dark:GitHub Dark Dimmed
+window-theme = system
+macos-titlebar-style = transparent
+background-opacity = 0.85
+background-blur = ${blur_val}
+${MARKER_END}
+EOF
+
+  # 2. Apple Terminal.app: switch to native macOS built-in glass/blur template (with backup for reset)
+  local tk_dir="$CONFIG_HOME/termkit"
+  local term_bak="$tk_dir/apple-terminal-theme.orig"
+  mkdir -p "$tk_dir"
+  if [[ ! -f "$term_bak" ]]; then
+    local orig_def orig_start
+    orig_def="$(defaults read com.apple.Terminal "Default Window Settings" 2>/dev/null || echo Basic)"
+    orig_start="$(defaults read com.apple.Terminal "Startup Window Settings" 2>/dev/null || echo Basic)"
+    printf '%s|%s\n' "$orig_def" "$orig_start" > "$term_bak"
+  fi
+  defaults write com.apple.Terminal "Default Window Settings" -string "$term_profile" 2>/dev/null || true
+  defaults write com.apple.Terminal "Startup Window Settings" -string "$term_profile" 2>/dev/null || true
+
+  echo "Applied macOS Native Glass theme (macOS ${mac_ver}):"
+  echo "  Ghostty      : background-blur=${blur_val}, opacity=0.85, system light/dark built-in theme"
+  echo "                 Config: $GHOSTTY_CFG (fully restart Ghostty Cmd+Q for blur/opacity)"
+  echo "  Terminal.app : Switched to system built-in '${term_profile}' profile (Cmd+Q & reopen Terminal)"
+  echo "  Termius      : Termius does not support macOS window blur/external theme files; pick a dark theme inside Termius Settings."
+  echo "  Reset        : Run 'termkit theme reset' anytime to restore both Ghostty & Terminal.app."
+}
+
 reset_ghostty_theme() {
   resolve_ghostty_paths
-  if [[ ! -f "$GHOSTTY_CFG" ]]; then
+  if [[ -f "$GHOSTTY_CFG" ]]; then
+    cp -f "$GHOSTTY_CFG" "${GHOSTTY_CFG}.bak-${STAMP}"
+    ls -1t "${GHOSTTY_CFG}.bak-20"* 2>/dev/null | sed -n '3,999p' | while IFS= read -r _old; do [ -n "$_old" ] && rm -f "$_old"; done
+    strip_theme_block "$GHOSTTY_CFG"
+    restore_ghostty_theme "$GHOSTTY_CFG"
+    echo "Restored Ghostty config: $GHOSTTY_CFG (backup stamped $STAMP)"
+  else
     echo "No Ghostty config found at $GHOSTTY_CFG."
-    return 0
   fi
-  cp -f "$GHOSTTY_CFG" "${GHOSTTY_CFG}.bak-${STAMP}"
-  ls -1t "${GHOSTTY_CFG}.bak-20"* 2>/dev/null | sed -n '3,999p' | while IFS= read -r _old; do [ -n "$_old" ] && rm -f "$_old"; done
-  strip_theme_block "$GHOSTTY_CFG"
-  restore_ghostty_theme "$GHOSTTY_CFG"
-  echo "Restored Ghostty config: $GHOSTTY_CFG (backup stamped $STAMP)"
+  if [[ "$(uname -s 2>/dev/null)" == "Darwin" ]]; then
+    local term_bak="$CONFIG_HOME/termkit/apple-terminal-theme.orig"
+    if [[ -f "$term_bak" ]]; then
+      local orig_def orig_start
+      IFS='|' read -r orig_def orig_start < "$term_bak"
+      [[ -n "$orig_def" ]] && defaults write com.apple.Terminal "Default Window Settings" -string "$orig_def" 2>/dev/null || true
+      [[ -n "$orig_start" ]] && defaults write com.apple.Terminal "Startup Window Settings" -string "$orig_start" 2>/dev/null || true
+      rm -f "$term_bak"
+      echo "Restored Terminal.app profile: Default='${orig_def}', Startup='${orig_start}' (Cmd+Q & reopen Terminal)"
+    fi
+  fi
 }
 
 case "${1:-list}" in
@@ -218,6 +298,9 @@ case "${1:-list}" in
     ;;
   install-all|all)
     install_all_ghostty
+    ;;
+  macos-glass|glass|mac26|tahoe|10)
+    apply_macos_glass
     ;;
   reset|restore|unset)
     reset_ghostty_theme
