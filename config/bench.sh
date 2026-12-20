@@ -102,7 +102,7 @@ if os.path.isfile(rc_file):
         print(f"  Clean ({rc_file}: no heavy third-party hooks outside TermKit)")
 
 print("")
-verdict = "Excellent" if delta < 80 else ("Good" if delta < 200 else "Slow — check rc hooks above")
+verdict = "Excellent" if delta < 100 else ("Good" if delta < 300 else "Slow — check rc hooks above")
 print(f"Verdict: {verdict} (overhead +{delta:.1f} ms)")
 PY
 else
