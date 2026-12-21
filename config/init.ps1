@@ -2,9 +2,9 @@
 # Pure ASCII for PowerShell 5.1 & 7. Zero PATH scans, zero registry reads, zero subprocesses on warm start.
 
 if ($Host.Name -eq 'Windows PowerShell ISE Host') { return }
-if ($PSVersionTable.PSVersion.Major -lt 7) {
-    try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
-}
+$_tkUtf8 = [System.Text.UTF8Encoding]::new($false)
+try { [Console]::OutputEncoding = $_tkUtf8 } catch {}
+$OutputEncoding = $_tkUtf8
 
 $_tkCacheDir = if ($env:LOCALAPPDATA) { [IO.Path]::Combine($env:LOCALAPPDATA, "termkit\cache") } else { [IO.Path]::Combine($HOME, ".cache\termkit\init") }
 $_tkBundle = [IO.Path]::Combine($_tkCacheDir, "bundle.ps1")
@@ -42,4 +42,4 @@ else {
         $env:EZA_CONFIG_DIR = $script:_tkCachedEzaDir
     }
 }
-Remove-Variable _tkCacheDir, _tkBundle, _tkBuilder, _tkCfgHome, _tkFm -ErrorAction SilentlyContinue
+Remove-Variable _tkCacheDir, _tkBundle, _tkBuilder, _tkCfgHome, _tkFm, _tkUtf8 -ErrorAction SilentlyContinue

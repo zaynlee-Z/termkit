@@ -42,6 +42,49 @@ function _Build-FindBin {
     return $null
 }
 
+function _Build-CaptureUtf8 {
+    param([string]$FilePath, [string[]]$Arguments)
+    $proc = $null
+    try {
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = $FilePath
+        $psi.UseShellExecute = $false
+        $psi.CreateNoWindow = $true
+        $psi.RedirectStandardOutput = $true
+        $psi.RedirectStandardError = $true
+        $utf8 = [System.Text.UTF8Encoding]::new($false)
+        $psi.StandardOutputEncoding = $utf8
+        $psi.StandardErrorEncoding = $utf8
+        if ($Arguments) {
+            if ($psi.PSObject.Properties.Name -contains "ArgumentList") {
+                foreach ($arg in $Arguments) { [void]$psi.ArgumentList.Add($arg) }
+            }
+            else {
+                $quotedArgs = foreach ($arg in $Arguments) {
+                    if ($null -eq $arg) { '""' } else { '"' + ($arg -replace '"', '\\"') + '"' }
+                }
+                $psi.Arguments = $quotedArgs -join " "
+            }
+        }
+        $proc = New-Object System.Diagnostics.Process
+        $proc.StartInfo = $psi
+        if (-not $proc.Start()) { return $null }
+        $stdoutTask = $proc.StandardOutput.ReadToEndAsync()
+        $stderrTask = $proc.StandardError.ReadToEndAsync()
+        $proc.WaitForExit()
+        $stdout = $stdoutTask.Result
+        $stderr = $stderrTask.Result
+        $exitCode = $proc.ExitCode
+        $proc.Dispose()
+        $proc = $null
+        return @{ ExitCode = $exitCode; Output = $stdout }
+    }
+    catch {
+        if ($proc) { try { $proc.Dispose() } catch {} }
+        return $null
+    }
+}
+
 function _Build-QuotePs([string]$s) {
     if ($null -eq $s) { return "''" }
     return "'" + ($s -replace "'", "''") + "'"
@@ -142,9 +185,9 @@ if ([IO.File]::Exists($aliasFile)) {
 
 # Inline zoxide init
 if ($zoxBin) {
-    $global:LASTEXITCODE = 0
-    $zb = (& $zoxBin init powershell | Out-String)
-    if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($zb)) {
+    $zoxResult = _Build-CaptureUtf8 $zoxBin @("init", "powershell")
+    $zb = if ($zoxResult) { $zoxResult.Output } else { $null }
+    if ($zoxResult -and $zoxResult.ExitCode -eq 0 -and -not [string]::IsNullOrWhiteSpace($zb)) {
         [void]$sbOut.AppendLine("")
         [void]$sbOut.AppendLine($zb)
     }
@@ -152,9 +195,9 @@ if ($zoxBin) {
 
 # Inline starship full init (with --continuation subprocess patched out -> saves ~120-180ms per launch)
 if ($starshipBin) {
-    $global:LASTEXITCODE = 0
-    $sb = (& $starshipBin init powershell --print-full-init | Out-String)
-    if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($sb)) {
+    $starshipResult = _Build-CaptureUtf8 $starshipBin @("init", "powershell", "--print-full-init")
+    $sb = if ($starshipResult) { $starshipResult.Output } else { $null }
+    if ($starshipResult -and $starshipResult.ExitCode -eq 0 -and -not [string]::IsNullOrWhiteSpace($sb)) {
         $sb = [Regex]::Replace($sb, '(?s)Set-PSReadLineOption -ContinuationPrompt \(\s*Invoke-Native\b.*?"--continuation"\s*\)\s*\)', 'Set-PSReadLineOption -ContinuationPrompt ">> "')
         [void]$sbOut.AppendLine("")
         [void]$sbOut.AppendLine($sb)
